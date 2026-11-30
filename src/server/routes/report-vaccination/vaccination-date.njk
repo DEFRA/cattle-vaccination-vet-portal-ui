@@ -6,7 +6,7 @@
 
 {% block beforeContent %}
   {{ govukBackLink({
-    text: t("pages.vaccinationDate.back", { name: farmName }),
+    text: t("navigation.back", { name: farmName }),
     href: "/work-orders/" + (workOrderSlug | urlencode)
   }) }}
 {% endblock %}
@@ -52,13 +52,13 @@
         }) }}
         <div class="govuk-button-group">
           {{ govukButton({
-            text: t("pages.vaccinationDate.continue"),
+            text: t("navigation.continue"),
             name: "action",
             value: "continue",
             preventDoubleClick: true
           }) }}
           {{ govukButton({
-            text: t("pages.vaccinationDate.saveForLater"),
+            text: t("navigation.saveForLater"),
             name: "action",
             value: "save-for-later",
             classes: "govuk-button--secondary",
