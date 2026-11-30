@@ -35,35 +35,30 @@
           </legend>
 
           {% for batch in batches %}
-            <div class="govuk-button-group">
-              {{ govukInput({
-                id: batch.numberId,
-                name: batch.numberId,
-                label: { text: batch.numberLabel },
-                hint: { text: t("pages.vaccineBatchDetails.numberHint") },
-                value: batch.numberValue,
-                classes: "govuk-input--width-10",
-                spellcheck: false,
-                autocomplete: "off",
-                errorMessage: { text: batch.numberError } if batch.numberError
-              }) }}
-
-            </div>
-            <div class="govuk-button-group">
-              {{ govukDateInput({
-                id: batch.expiryId,
-                namePrefix: batch.expiryId,
-                fieldset: {
-                  legend: {
-                    text: batch.expiryLabel,
-                    classes: "govuk-fieldset__legend--s govuk-!-font-weight-regular"
-                  }
-                },
-                hint: { text: t("pages.vaccineBatchDetails.expiryHint") },
-                errorMessage: { text: batch.expiryError } if batch.expiryError,
-                items: batch.expiryItems
-              }) }}
-              </div>
+            {{ govukInput({
+              id: batch.numberId,
+              name: batch.numberId,
+              label: { text: batch.numberLabel },
+              hint: { text: t("pages.vaccineBatchDetails.numberHint") },
+              value: batch.numberValue,
+              classes: "govuk-input--width-10",
+              spellcheck: false,
+              autocomplete: "off",
+              errorMessage: { text: batch.numberError } if batch.numberError
+            }) }}
+            {{ govukDateInput({
+              id: batch.expiryId,
+              namePrefix: batch.expiryId,
+              fieldset: {
+                legend: {
+                  text: batch.expiryLabel,
+                  classes: "govuk-fieldset__legend--s govuk-!-font-weight-regular"
+                }
+              },
+              hint: { text: t("pages.vaccineBatchDetails.expiryHint") },
+              errorMessage: { text: batch.expiryError } if batch.expiryError,
+              items: batch.expiryItems
+            }) }}
           {% endfor %}
         </fieldset>
 
