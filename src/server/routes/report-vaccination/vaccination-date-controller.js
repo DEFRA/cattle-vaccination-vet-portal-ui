@@ -111,7 +111,7 @@ function valuesFromStoredDate(vaccinationDate) {
 function buildDateInputItems(request, values, errorFields = []) {
   return Object.entries(dateFieldIds).map(([part, id]) => ({
     name: part,
-    label: request.t(`pages.vaccinationDate.${part}`),
+    label: request.t(`dates.${part}`),
     value: typeof values[id] === 'string' ? values[id] : '',
     error: errorFields.includes(id),
     inputmode: part === 'month' ? 'text' : 'numeric'
@@ -197,7 +197,9 @@ export const saveVaccinationDateController = {
     })
 
     return h
-      .redirect(`/work-orders/${encodeURIComponent(workOrderSlug)}`)
+      .redirect(
+        `/work-orders/${encodeURIComponent(workOrderSlug)}/work-lists/${encodeURIComponent(workListId)}/report-vaccination/vaccine-batch-details`
+      )
       .code(303)
   }
 }

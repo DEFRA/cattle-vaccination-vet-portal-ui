@@ -201,7 +201,7 @@ describe('#vaccinationDateController', () => {
     ).toContain('Parhau a chadw')
   })
 
-  test('stores a valid date in the session and returns to the task list', async () => {
+  test('stores a valid date in the session and opens the batch details step', async () => {
     const page = await server.inject({ method: 'GET', url: pageUrl })
     const saved = await submitDate(server, page, {
       day: '05',
@@ -210,7 +210,20 @@ describe('#vaccinationDateController', () => {
     })
 
     expect(saved.statusCode).toBe(303)
-    expect(saved.headers.location).toBe('/work-orders/CV%20WorkOrder%202')
+    expect(saved.headers.location).toBe(
+      pageUrl.replace(/\/date$/, '/vaccine-batch-details')
+    )
+
+    const batchPage = await server.inject({
+      method: 'GET',
+      url: saved.headers.location,
+      headers: { cookie: cookiesFrom(page, saved) }
+    })
+
+    expect(batchPage.statusCode).toBe(statusCodes.ok)
+    expect(load(batchPage.result)('h1').text()).toBe(
+      'Enter vaccine batch details'
+    )
 
     const revisited = await server.inject({
       method: 'GET',
