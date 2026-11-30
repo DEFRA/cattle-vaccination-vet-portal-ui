@@ -2,6 +2,13 @@ import {
   vaccinationDateController,
   saveVaccinationDateController
 } from './vaccination-date-controller.js'
+import {
+  vaccineBatchDetailsController,
+  saveVaccineBatchDetailsController
+} from './vaccine-batch-details-controller.js'
+
+const reportPath =
+  '/work-orders/{workOrderSlug}/work-lists/{workListId}/report-vaccination'
 
 export const reportVaccination = {
   plugin: {
@@ -10,13 +17,23 @@ export const reportVaccination = {
       server.route([
         {
           method: 'GET',
-          path: '/work-orders/{workOrderSlug}/work-lists/{workListId}/report-vaccination/date',
+          path: `${reportPath}/date`,
           ...vaccinationDateController
         },
         {
           method: 'POST',
-          path: '/work-orders/{workOrderSlug}/work-lists/{workListId}/report-vaccination/date',
+          path: `${reportPath}/date`,
           ...saveVaccinationDateController
+        },
+        {
+          method: 'GET',
+          path: `${reportPath}/vaccine-batch-details`,
+          ...vaccineBatchDetailsController
+        },
+        {
+          method: 'POST',
+          path: `${reportPath}/vaccine-batch-details`,
+          ...saveVaccineBatchDetailsController
         }
       ])
     }

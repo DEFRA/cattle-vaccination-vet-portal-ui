@@ -1,0 +1,193 @@
+import { statusCodes } from '#/server/common/constants/status-codes.js'
+import { backendRequest } from '#/server/common/helpers/backend-client.js'
+import { monthYearParts } from '#/server/common/validation/date-parts.js'
+
+const pageKey = 'pages.vaccineBatchDetails'
+const sessionKey = 'vaccinationBatchDetailsDrafts'
+const expiryParts = ['month', 'year']
+const batchFields = ['vaccine', 'diluent'].map((type) => {
+  const expiryId = `${type}-expiry`
+
+  return {
+    type,
+    numberId: `${type}-batch-number`,
+    expiryId,
+    expiryFields: expiryParts.map((part) => `${expiryId}-${part}`),
+    expirySchema: monthYearParts({ namePrefix: expiryId })
+  }
+})
+
+function formValues(payload = {}) {
+  const fieldIds = batchFields.flatMap(({ numberId, expiryFields }) => [
+    numberId,
+    ...expiryFields
+  ])
+
+  return Object.fromEntries(
+    fieldIds.map((id) => [
+      id,
+      typeof payload[id] === 'string' ? payload[id] : ''
+    ])
+  )
+}
+
+function validateExpiry(request, batch, values) {
+  const { type, expirySchema, expiryFields } = batch
+  const { error, value } = expirySchema.validate(values, {
+    abortEarly: false,
+    allowUnknown: true
+  })
+
+  if (!error) {
+    return { value }
+  }
+
+  const invalidFields = error.details.map(({ path }) => path[0])
+  const [firstError] = error.details
+  let errorKey = 'invalidExpiry'
+  if (error.details.every(({ type }) => type === 'any.required')) {
+    if (invalidFields.length === expiryFields.length) {
+      errorKey = 'requiredExpiry'
+    } else {
+      errorKey =
+        firstError.path[0] === expiryFields[0] ? 'missingMonth' : 'missingYear'
+    }
+  }
+
+  return {
+    errorMessage: request.t(`${pageKey}.${type}.${errorKey}`),
+    invalidFields
+  }
+}
+
+function buildForm(request, values, validate) {
+  const errorList = []
+  const savedValues = { ...values }
+
+  const batches = batchFields.map((batch) => {
+    const { type, numberId, expiryId, expiryFields } = batch
+    const number = values[numberId].trim()
+    const numberError =
+      validate && !number
+        ? request.t(`${pageKey}.${type}.requiredNumber`)
+        : undefined
+    const expiry = validate ? validateExpiry(request, batch, values) : {}
+
+    if (numberError) {
+      errorList.push({ text: numberError, href: `#${numberId}` })
+    }
+
+    if (expiry.errorMessage) {
+      errorList.push({
+        text: expiry.errorMessage,
+        href: `#${expiry.invalidFields[0]}`
+      })
+    } else if (validate) {
+      const [year, month] = expiry.value.split('-')
+      savedValues[expiryFields[0]] = month
+      savedValues[expiryFields[1]] = year
+      savedValues[numberId] = number
+    }
+
+    return {
+      numberId,
+      numberLabel: request.t(`pages.workList.${type}BatchNumber`),
+      numberValue: values[numberId],
+      numberError,
+      expiryId,
+      expiryLabel: request.t(`pages.workList.${type}ExpiryDate`),
+      expiryError: expiry.errorMessage,
+      expiryItems: expiryParts.map((part, index) => ({
+        name: part,
+        label: request.t(`dates.${part}`),
+        value: values[expiryFields[index]],
+        inputmode: part === 'month' ? 'text' : 'numeric',
+        error: expiry.invalidFields?.includes(expiryFields[index])
+      }))
+    }
+  })
+
+  return { batches, errorList, savedValues }
+}
+
+async function handleBatchDetails(request, h, submitted) {
+  const { workOrderSlug, workListId } = request.params
+  const encodedWorkOrderSlug = encodeURIComponent(workOrderSlug)
+  const taskListUrl = `/work-orders/${encodedWorkOrderSlug}`
+  const reportUrl = `${taskListUrl}/work-lists/${encodeURIComponent(workListId)}/report-vaccination`
+  let workOrder
+
+  try {
+    workOrder = await backendRequest(`/workorders/${encodedWorkOrderSlug}`)
+  } catch (error) {
+    if (error.statusCode !== statusCodes.notFound) {
+      throw error
+    }
+
+    const message = request.t('pages.vaccinationDate.notFound')
+    return h
+      .view('error/index', {
+        pageTitle: message,
+        heading: statusCodes.notFound,
+        message
+      })
+      .code(statusCodes.notFound)
+  }
+
+  const drafts = request.yar.get(sessionKey) ?? {}
+  const values = formValues(
+    submitted ? (request.payload ?? {}) : drafts[workOrderSlug]?.[workListId]
+  )
+  const validate = submitted && request.payload?.action !== 'save-for-later'
+  const { batches, errorList, savedValues } = buildForm(
+    request,
+    values,
+    validate
+  )
+
+  if (submitted && !errorList.length) {
+    request.yar.set(sessionKey, {
+      ...drafts,
+      [workOrderSlug]: {
+        ...drafts[workOrderSlug],
+        [workListId]: savedValues
+      }
+    })
+
+    return h.redirect(taskListUrl).code(303)
+  }
+
+  const title = request.t(`${pageKey}.title`)
+  const farmName =
+    workOrder.cph?.locationName ||
+    workOrder.cph?.cphCode ||
+    workOrder.cphName ||
+    workOrder.cphCode ||
+    workOrder.id
+
+  return h
+    .view('report-vaccination/vaccine-batch-details', {
+      title,
+      pageTitle: errorList.length
+        ? `${request.t('pages.vaccinationDate.errorPageTitlePrefix')}: ${title}`
+        : title,
+      farmName,
+      dateUrl: `${reportUrl}/date`,
+      formUrl: `${reportUrl}/vaccine-batch-details`,
+      batches,
+      errorList
+    })
+    .code(errorList.length ? statusCodes.badRequest : statusCodes.ok)
+}
+
+export const vaccineBatchDetailsController = {
+  handler(request, h) {
+    return handleBatchDetails(request, h, false)
+  }
+}
+
+export const saveVaccineBatchDetailsController = {
+  handler(request, h) {
+    return handleBatchDetails(request, h, true)
+  }
+}

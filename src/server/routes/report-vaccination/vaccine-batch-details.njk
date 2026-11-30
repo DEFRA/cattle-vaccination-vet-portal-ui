@@ -1,0 +1,95 @@
+{% extends 'layouts/page.njk' %}
+{% from "govuk/components/back-link/macro.njk" import govukBackLink %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/date-input/macro.njk" import govukDateInput %}
+{% from "govuk/components/details/macro.njk" import govukDetails %}
+{% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
+{% from "govuk/components/input/macro.njk" import govukInput %}
+
+{% block beforeContent %}
+  {{ govukBackLink({
+    text: t("pages.vaccineBatchDetails.back"),
+    href: dateUrl
+  }) }}
+{% endblock %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      {% if errorList.length %}
+        {{ govukErrorSummary({
+          titleText: t("pages.vaccinationDate.errorTitle"),
+          errorList: errorList
+        }) }}
+      {% endif %}
+
+      <span class="govuk-caption-l">{{ t("pages.vaccinationDate.caption", { name: farmName }) }}</span>
+      <h1 class="govuk-heading-l">{{ title }}</h1>
+
+      <form method="post" action="{{ formUrl }}">
+        <input type="hidden" name="crumb" value="{{ crumb }}">
+
+        <fieldset class="govuk-fieldset govuk-!-margin-bottom-8">
+          <legend class="govuk-fieldset__legend govuk-fieldset__legend--m">
+            <h2 class="govuk-fieldset__heading">{{ t("pages.vaccineBatchDetails.batch") }}</h2>
+          </legend>
+
+          {% for batch in batches %}
+            <div class="govuk-button-group">
+              {{ govukInput({
+                id: batch.numberId,
+                name: batch.numberId,
+                label: { text: batch.numberLabel },
+                hint: { text: t("pages.vaccineBatchDetails.numberHint") },
+                value: batch.numberValue,
+                classes: "govuk-input--width-10",
+                spellcheck: false,
+                autocomplete: "off",
+                errorMessage: { text: batch.numberError } if batch.numberError
+              }) }}
+
+            </div>
+            <div class="govuk-button-group">
+              {{ govukDateInput({
+                id: batch.expiryId,
+                namePrefix: batch.expiryId,
+                fieldset: {
+                  legend: {
+                    text: batch.expiryLabel,
+                    classes: "govuk-fieldset__legend--s govuk-!-font-weight-regular"
+                  }
+                },
+                hint: { text: t("pages.vaccineBatchDetails.expiryHint") },
+                errorMessage: { text: batch.expiryError } if batch.expiryError,
+                items: batch.expiryItems
+              }) }}
+              </div>
+          {% endfor %}
+        </fieldset>
+
+        <div class="govuk-button-group">
+          {{ govukButton({
+            text: t("navigation.continue"),
+            name: "action",
+            value: "continue",
+            preventDoubleClick: true
+          }) }}
+          {{ govukButton({
+            text: t("navigation.saveForLater"),
+            name: "action",
+            value: "save-for-later",
+            classes: "govuk-button--secondary",
+            preventDoubleClick: true
+          }) }}
+        </div>
+      </form>
+
+      {% call govukDetails({ summaryText: t("pages.vaccineBatchDetails.help.title") }) %}
+        <p class="govuk-body">{{ t("pages.vaccineBatchDetails.help.description") }}</p>
+        <p class="govuk-body govuk-!-margin-bottom-1">{{ t("pages.vaccineBatchDetails.help.telephone") }}</p>
+        <p class="govuk-body govuk-!-margin-bottom-1">{{ t("pages.vaccineBatchDetails.help.email") }}</p>
+        <p class="govuk-body">{{ t("pages.vaccineBatchDetails.help.openingHours") }}</p>
+      {% endcall %}
+    </div>
+  </div>
+{% endblock %}
