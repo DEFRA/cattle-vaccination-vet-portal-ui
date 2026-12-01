@@ -199,6 +199,23 @@ describe('#vaccinationDateController', () => {
     expect(
       $page('form[action$="/report-vaccination/date"] button').first().text()
     ).toContain('Parhau a chadw')
+    expect($page('.govuk-details__summary-text').text().trim()).toBe(
+      'Cysylltwch â ni am help'
+    )
+  })
+
+  test('shows expandable contact details below the date form', async () => {
+    const response = await server.inject(pageUrl)
+    const $page = load(response.result)
+    const help = $page(
+      'form[action$="/report-vaccination/date"] + details.govuk-details'
+    )
+
+    expect(help.is('[open]')).toBe(false)
+    expect(help.find('summary').text().trim()).toBe('Contact us for help')
+    expect(help.find('.govuk-details__text').text()).toContain(
+      'If you have a question about the bTB vaccination programme'
+    )
   })
 
   test('stores a valid date in the session and opens the batch details step', async () => {

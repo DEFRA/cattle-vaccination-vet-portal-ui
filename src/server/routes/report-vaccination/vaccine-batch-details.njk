@@ -2,7 +2,6 @@
 {% from "govuk/components/back-link/macro.njk" import govukBackLink %}
 {% from "govuk/components/button/macro.njk" import govukButton %}
 {% from "govuk/components/date-input/macro.njk" import govukDateInput %}
-{% from "govuk/components/details/macro.njk" import govukDetails %}
 {% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
 {% from "govuk/components/input/macro.njk" import govukInput %}
 
@@ -79,12 +78,7 @@
         </div>
       </form>
 
-      {% call govukDetails({ summaryText: t("pages.vaccineBatchDetails.help.title") }) %}
-        <p class="govuk-body">{{ t("pages.vaccineBatchDetails.help.description") }}</p>
-        <p class="govuk-body govuk-!-margin-bottom-1">{{ t("pages.vaccineBatchDetails.help.telephone") }}</p>
-        <p class="govuk-body govuk-!-margin-bottom-1">{{ t("pages.vaccineBatchDetails.help.email") }}</p>
-        <p class="govuk-body">{{ t("pages.vaccineBatchDetails.help.openingHours") }}</p>
-      {% endcall %}
+      {% include "partials/contact-us-for-help.njk" %}
     </div>
   </div>
 {% endblock %}
