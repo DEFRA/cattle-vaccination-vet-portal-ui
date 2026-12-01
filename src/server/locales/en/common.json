@@ -15,6 +15,13 @@
     "month": "Month",
     "year": "Year"
   },
+  "contactHelp": {
+    "title": "Contact us for help",
+    "description": "If you have a question about the bTB vaccination programme or need help using this service, contact the [helpline name].",
+    "telephone": "Telephone: [phone number]",
+    "email": "Email: [email address]",
+    "openingHours": "[Opening hours]"
+  },
   "pages": {
     "home": {
       "title": "Home",
@@ -79,13 +86,6 @@
       "batch": "Vaccine batch",
       "numberHint": "For example, 125007G",
       "expiryHint": "For example, 4 2033",
-      "help": {
-        "title": "Contact us for help",
-        "description": "If you have a question about the bTB vaccination programme or need help using this service, contact the [helpline name].",
-        "telephone": "Telephone: [phone number]",
-        "email": "Email: [email address]",
-        "openingHours": "[Opening hours]"
-      },
       "vaccine": {
         "requiredNumber": "Enter the vaccine batch number",
         "requiredExpiry": "Enter the vaccine expiry date",

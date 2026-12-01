@@ -15,6 +15,13 @@
     "month": "Mis",
     "year": "Blwyddyn"
   },
+  "contactHelp": {
+    "title": "Cysylltwch â ni am help",
+    "description": "Os oes gennych gwestiwn am y rhaglen frechu bTB neu os oes angen help arnoch i ddefnyddio'r gwasanaeth hwn, cysylltwch â [enw'r llinell gymorth].",
+    "telephone": "Ffôn: [rhif ffôn]",
+    "email": "E-bost: [cyfeiriad e-bost]",
+    "openingHours": "[Oriau agor]"
+  },
   "pages": {
     "home": {
       "title": "Hafan",
@@ -79,13 +86,6 @@
       "batch": "Swp y brechlyn",
       "numberHint": "Er enghraifft, 125007G",
       "expiryHint": "Er enghraifft, 4 2033",
-      "help": {
-        "title": "Cysylltwch â ni am help",
-        "description": "Os oes gennych gwestiwn am y rhaglen frechu bTB neu os oes angen help arnoch i ddefnyddio'r gwasanaeth hwn, cysylltwch â [enw'r llinell gymorth].",
-        "telephone": "Ffôn: [rhif ffôn]",
-        "email": "E-bost: [cyfeiriad e-bost]",
-        "openingHours": "[Oriau agor]"
-      },
       "vaccine": {
         "requiredNumber": "Nodwch rif swp y brechlyn",
         "requiredExpiry": "Nodwch ddyddiad dod i ben y brechlyn",
