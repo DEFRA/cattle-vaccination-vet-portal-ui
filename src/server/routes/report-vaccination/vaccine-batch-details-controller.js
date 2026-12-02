@@ -154,7 +154,10 @@ async function handleBatchDetails(request, h, submitted) {
       }
     })
 
-    return h.redirect(taskListUrl).code(303)
+    const nextUrl = validate
+      ? `${reportUrl}/all-cattle-vaccinated`
+      : taskListUrl
+    return h.redirect(nextUrl).code(303)
   }
 
   const title = request.t(`${pageKey}.title`)
