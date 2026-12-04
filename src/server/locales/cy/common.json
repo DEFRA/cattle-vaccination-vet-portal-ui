@@ -5,7 +5,22 @@
   "navigation": {
     "home": "Hafan",
     "about": "Amdanom",
-    "workOrders": "Gorchmynion gwaith"
+    "workOrders": "Gorchmynion gwaith",
+    "continue": "Parhau a chadw",
+    "saveForLater": "Cadw a pharhau yn nes ymlaen",
+    "back": "Yn ôl i restr dasgau {{name}}"
+  },
+  "dates": {
+    "day": "Diwrnod",
+    "month": "Mis",
+    "year": "Blwyddyn"
+  },
+  "contactHelp": {
+    "title": "Cysylltwch â ni am help",
+    "description": "Os oes gennych gwestiwn am y rhaglen frechu bTB neu os oes angen help arnoch i ddefnyddio'r gwasanaeth hwn, cysylltwch â [enw'r llinell gymorth].",
+    "telephone": "Ffôn: [rhif ffôn]",
+    "email": "E-bost: [cyfeiriad e-bost]",
+    "openingHours": "[Oriau agor]"
   },
   "pages": {
     "home": {
@@ -49,12 +64,6 @@
       "caption": "Adrodd am frechiad bTB ar gyfer {{name}}",
       "question": "Beth oedd dyddiad y brechiad?",
       "hint": "Er enghraifft, 20 4 2028",
-      "day": "Diwrnod",
-      "month": "Mis",
-      "year": "Blwyddyn",
-      "continue": "Parhau a chadw",
-      "saveForLater": "Cadw a pharhau yn nes ymlaen",
-      "back": "Yn ôl i restr dasgau {{name}}",
       "notFound": "Heb ddod o hyd i'r dudalen",
       "errorTitle": "Mae problem",
       "errorPageTitlePrefix": "Gwall",
@@ -69,6 +78,27 @@
         "missingDayMonthYear": "Rhaid i ddyddiad y brechiad gynnwys diwrnod, mis a blwyddyn",
         "invalid": "Rhaid i ddyddiad y brechiad fod yn ddyddiad go iawn",
         "future": "Rhaid i ddyddiad y brechiad fod heddiw neu yn y gorffennol"
+      }
+    },
+    "vaccineBatchDetails": {
+      "title": "Nodwch fanylion swp y brechlyn",
+      "back": "Yn ôl i ddyddiad y brechiad",
+      "batch": "Swp y brechlyn",
+      "numberHint": "Er enghraifft, 125007G",
+      "expiryHint": "Er enghraifft, 4 2033",
+      "vaccine": {
+        "requiredNumber": "Nodwch rif swp y brechlyn",
+        "requiredExpiry": "Nodwch ddyddiad dod i ben y brechlyn",
+        "missingMonth": "Rhaid i ddyddiad dod i ben y brechlyn gynnwys mis",
+        "missingYear": "Rhaid i ddyddiad dod i ben y brechlyn gynnwys blwyddyn",
+        "invalidExpiry": "Nodwch ddyddiad dod i ben dilys ar gyfer y brechlyn, er enghraifft 4 2033"
+      },
+      "diluent": {
+        "requiredNumber": "Nodwch rif swp yr hydoddyn",
+        "requiredExpiry": "Nodwch ddyddiad dod i ben yr hydoddyn",
+        "missingMonth": "Rhaid i ddyddiad dod i ben yr hydoddyn gynnwys mis",
+        "missingYear": "Rhaid i ddyddiad dod i ben yr hydoddyn gynnwys blwyddyn",
+        "invalidExpiry": "Nodwch ddyddiad dod i ben dilys ar gyfer yr hydoddyn, er enghraifft 4 2033"
       }
     },
     "workList": {

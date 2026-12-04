@@ -199,9 +199,26 @@ describe('#vaccinationDateController', () => {
     expect(
       $page('form[action$="/report-vaccination/date"] button').first().text()
     ).toContain('Parhau a chadw')
+    expect($page('.govuk-details__summary-text').text().trim()).toBe(
+      'Cysylltwch â ni am help'
+    )
   })
 
-  test('stores a valid date in the session and returns to the task list', async () => {
+  test('shows expandable contact details below the date form', async () => {
+    const response = await server.inject(pageUrl)
+    const $page = load(response.result)
+    const help = $page(
+      'form[action$="/report-vaccination/date"] + details.govuk-details'
+    )
+
+    expect(help.is('[open]')).toBe(false)
+    expect(help.find('summary').text().trim()).toBe('Contact us for help')
+    expect(help.find('.govuk-details__text').text()).toContain(
+      'If you have a question about the bTB vaccination programme'
+    )
+  })
+
+  test('stores a valid date in the session and opens the batch details step', async () => {
     const page = await server.inject({ method: 'GET', url: pageUrl })
     const saved = await submitDate(server, page, {
       day: '05',
@@ -210,7 +227,20 @@ describe('#vaccinationDateController', () => {
     })
 
     expect(saved.statusCode).toBe(303)
-    expect(saved.headers.location).toBe('/work-orders/CV%20WorkOrder%202')
+    expect(saved.headers.location).toBe(
+      pageUrl.replace(/\/date$/, '/vaccine-batch-details')
+    )
+
+    const batchPage = await server.inject({
+      method: 'GET',
+      url: saved.headers.location,
+      headers: { cookie: cookiesFrom(page, saved) }
+    })
+
+    expect(batchPage.statusCode).toBe(statusCodes.ok)
+    expect(load(batchPage.result)('h1').text()).toBe(
+      'Enter vaccine batch details'
+    )
 
     const revisited = await server.inject({
       method: 'GET',
