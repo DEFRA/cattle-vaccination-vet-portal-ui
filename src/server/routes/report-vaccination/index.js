@@ -10,6 +10,7 @@ import {
   allCattleVaccinatedController,
   saveAllCattleVaccinatedController
 } from './all-cattle-vaccinated-controller.js'
+import { checkAnswersController } from './check-answers-controller.js'
 
 const reportPath =
   '/work-orders/{workOrderSlug}/work-lists/{workListId}/report-vaccination'
@@ -48,6 +49,11 @@ export const reportVaccination = {
           method: 'POST',
           path: `${reportPath}/all-cattle-vaccinated`,
           ...saveAllCattleVaccinatedController
+        },
+        {
+          method: 'GET',
+          path: `${reportPath}/check-answers`,
+          ...checkAnswersController
         }
       ])
     }

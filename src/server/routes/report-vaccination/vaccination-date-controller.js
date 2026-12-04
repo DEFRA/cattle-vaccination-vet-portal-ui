@@ -7,6 +7,7 @@ import {
   getVaccinationReportDraft,
   updateVaccinationReportDraft
 } from './vaccination-report-draft.js'
+import { getVaccinationReportUrls } from './vaccination-report-urls.js'
 
 const dateInputId = 'vaccination-date'
 const dateFieldIds = Object.fromEntries(
@@ -83,10 +84,6 @@ function workOrderNotFound(request, h) {
     .code(statusCodes.notFound)
 }
 
-async function getWorkOrder(workOrderSlug) {
-  return backendRequest(`/workorders/${encodeURIComponent(workOrderSlug)}`)
-}
-
 function getFarmName(workOrder) {
   return (
     workOrder.cph?.locationName ||
@@ -121,7 +118,7 @@ function buildDateInputItems(request, values, errorFields = []) {
   }))
 }
 
-function buildViewModel(request, workOrder, values, validation) {
+function buildViewModel(request, urls, workOrder, values, validation) {
   const farmName = getFarmName(workOrder)
   const title = request.t('pages.vaccinationDate.title')
   const errorMessage = validation?.errorKey
@@ -133,8 +130,17 @@ function buildViewModel(request, workOrder, values, validation) {
       ? `${request.t('pages.vaccinationDate.errorPageTitlePrefix')}: ${title}`
       : title,
     farmName,
-    workOrderSlug: request.params.workOrderSlug,
-    workListId: request.params.workListId,
+    backUrl: urls.editingFromCheckAnswers
+      ? urls.checkAnswersUrl
+      : urls.taskListUrl,
+    backText: urls.editingFromCheckAnswers
+      ? request.t('pages.checkVaccinationAnswers.backToReview')
+      : request.t('navigation.back', {
+          name: farmName,
+          interpolation: { escapeValue: false }
+        }),
+    formUrl:
+      urls.dateUrl + (urls.editingFromCheckAnswers ? urls.editQuery : ''),
     dateInputId,
     dateInputItems: buildDateInputItems(
       request,
@@ -149,11 +155,11 @@ function buildViewModel(request, workOrder, values, validation) {
 }
 
 async function renderVaccinationDate(request, h, values, validation) {
-  const { workOrderSlug } = request.params
+  const urls = getVaccinationReportUrls(request)
   let workOrder
 
   try {
-    workOrder = await getWorkOrder(workOrderSlug)
+    workOrder = await backendRequest(urls.workOrderPath)
   } catch (error) {
     if (error.statusCode !== statusCodes.notFound) {
       throw error
@@ -164,7 +170,7 @@ async function renderVaccinationDate(request, h, values, validation) {
 
   const response = h.view(
     'report-vaccination/vaccination-date',
-    buildViewModel(request, workOrder, values, validation)
+    buildViewModel(request, urls, workOrder, values, validation)
   )
 
   return validation ? response.code(statusCodes.badRequest) : response
@@ -191,14 +197,20 @@ export const saveVaccinationDateController = {
       return renderVaccinationDate(request, h, values, validation)
     }
 
-    const { workOrderSlug, workListId } = request.params
     updateVaccinationReportDraft(request, {
       vaccinationDate: validation.value
     })
 
+    const urls = getVaccinationReportUrls(request)
+    if (urls.editingFromCheckAnswers && values.action === 'save-for-later') {
+      return h.redirect(urls.taskListUrl).code(303)
+    }
+
     return h
       .redirect(
-        `/work-orders/${encodeURIComponent(workOrderSlug)}/work-lists/${encodeURIComponent(workListId)}/report-vaccination/vaccine-batch-details`
+        urls.editingFromCheckAnswers
+          ? urls.checkAnswersUrl
+          : urls.batchDetailsUrl
       )
       .code(303)
   }

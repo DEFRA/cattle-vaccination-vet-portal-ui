@@ -102,8 +102,10 @@ No additional proxy configuration is required in the service.
 
 To try the vaccination report, open a work order and select **Report vaccination status** on a vaccination list.
 Enter the vaccination date and the vaccine and diluent batch details to reach the question about whether all cattle
-were vaccinated. The draft keeps the answer for that vaccination list in the current browser session. For now,
-both **Continue and save** and **Save and continue later** return to the work order task list.
+were vaccinated. Select **Yes** and **Continue and save** to review the vaccine details and cattle on the list.
+Use **Change** to update the vaccination date or batch details and return to the review. **Save and continue later**
+returns to the task list and keeps the draft for that vaccination list in the current browser session. This version
+supports review and editing in the browser session. Vaccination record submission requires a backend endpoint.
 
 ### Setup
 
