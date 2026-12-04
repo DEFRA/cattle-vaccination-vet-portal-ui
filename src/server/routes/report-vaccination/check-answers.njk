@@ -1,0 +1,112 @@
+{% extends 'layouts/page.njk' %}
+{% from "govuk/components/back-link/macro.njk" import govukBackLink %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/summary-list/macro.njk" import govukSummaryList %}
+
+{% macro unavailableChange(answer) %}
+  <a role="link" aria-disabled="true" class="govuk-link app-vaccination-review__change">{{ t("pages.checkVaccinationAnswers.change") }}<span class="govuk-visually-hidden"> {{ answer }}</span></a>
+{% endmacro %}
+
+{% block beforeContent %}
+  {{ govukBackLink({
+    text: t("pages.checkVaccinationAnswers.back"),
+    href: urls.allCattleVaccinatedUrl
+  }) }}
+{% endblock %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      <span class="govuk-caption-l">{{ t("pages.vaccinationDate.caption", { name: farmName, interpolation: { escapeValue: false } }) }}</span>
+      <h1 class="govuk-heading-l">{{ pageTitle }}</h1>
+
+      <h2 class="govuk-heading-m">{{ t("pages.checkVaccinationAnswers.vaccineDetails") }}</h2>
+      {{ govukSummaryList({
+        classes: "govuk-!-margin-bottom-9",
+        rows: [
+          {
+            key: { text: t("pages.checkVaccinationAnswers.vaccinationDate") },
+            value: { text: vaccinationDate },
+            actions: { items: [{
+              href: urls.dateUrl + urls.editQuery,
+              text: t("pages.checkVaccinationAnswers.change"),
+              visuallyHiddenText: t("pages.checkVaccinationAnswers.changeDate")
+            }] }
+          },
+          {
+            key: { text: t("pages.checkVaccinationAnswers.jobComplete") },
+            value: { text: t("pages.checkVaccinationAnswers.yes") }
+          },
+          {
+            key: { text: t("pages.workList.vaccineBatchNumber") },
+            value: { text: vaccineBatchNumber },
+            classes: "govuk-summary-list__row--no-border",
+            actions: { items: [{
+              href: urls.batchDetailsUrl + urls.editQuery,
+              text: t("pages.checkVaccinationAnswers.change"),
+              visuallyHiddenText: t("pages.checkVaccinationAnswers.changeBatch")
+            }] }
+          },
+          {
+            key: { text: t("pages.checkVaccinationAnswers.batchExpiry") },
+            value: { text: vaccineExpiry },
+            classes: "govuk-summary-list__row--no-border"
+          },
+          {
+            key: { text: t("pages.checkVaccinationAnswers.diluentNumber") },
+            value: { text: diluentBatchNumber },
+            classes: "govuk-summary-list__row--no-border"
+          },
+          {
+            key: { text: t("pages.workList.diluentExpiryDate") },
+            value: { text: diluentExpiry }
+          }
+        ]
+      }) }}
+
+      <h2 class="govuk-heading-m">{{ t("pages.checkVaccinationAnswers.vaccinatedCattle") }}</h2>
+      <dl class="govuk-summary-list govuk-!-margin-bottom-9">
+        <div class="govuk-summary-list__row">
+          <dt class="govuk-summary-list__key">{{ t("pages.checkVaccinationAnswers.vaccinatedCattle") }}</dt>
+          <dd class="govuk-summary-list__value">{{ vaccinatedCount }}</dd>
+          <dd class="govuk-summary-list__actions">{{ unavailableChange(t("pages.checkVaccinationAnswers.changeVaccinatedCattle")) }}</dd>
+        </div>
+        <div class="govuk-summary-list__row">
+          <dt class="govuk-summary-list__key">{{ t("pages.checkVaccinationAnswers.ineligibleCattle") }}</dt>
+          <dd class="govuk-summary-list__value">{{ ineligibleCount }}</dd>
+          <dd class="govuk-summary-list__actions">{{ unavailableChange(t("pages.checkVaccinationAnswers.changeIneligibleCattle")) }}</dd>
+        </div>
+      </dl>
+
+      {% for sheet in sheets %}
+        <h2 class="govuk-heading-m">{{ t("pages.checkVaccinationAnswers.cattleRange", { page: loop.index, total: sheets.length, range: sheet.range }) }}</h2>
+        <dl class="govuk-summary-list govuk-!-margin-bottom-9 app-vaccination-review">
+          {% for animal in sheet.rows %}
+            {% set earTag = animal.earTagParts.prefix + animal.earTagParts.lastFour if animal.earTag else t("pages.checkVaccinationAnswers.missingEarTag") %}
+            <div class="govuk-summary-list__row">
+              <dt class="govuk-summary-list__key"><span class="app-vaccination-review__number">{{ animal.number }}</span> {{ earTag }}</dt>
+              <dd class="govuk-summary-list__value">{{ animal.vaccinationNote if animal.isIneligible else t("pages.checkVaccinationAnswers.vaccinated") }}</dd>
+              <dd class="govuk-summary-list__actions">{{ unavailableChange(earTag) }}</dd>
+            </div>
+          {% endfor %}
+        </dl>
+      {% endfor %}
+
+      <h2 class="govuk-heading-m">{{ t("pages.checkVaccinationAnswers.submitHeading") }}</h2>
+      <p class="govuk-body">{{ t("pages.checkVaccinationAnswers.declaration") }}</p>
+      <div class="govuk-button-group">
+        {{ govukButton({
+          text: t("pages.checkVaccinationAnswers.submit"),
+          disabled: true
+        }) }}
+        {{ govukButton({
+          text: t("navigation.saveForLater"),
+          href: urls.taskListUrl,
+          classes: "govuk-button--secondary"
+        }) }}
+      </div>
+
+      {% include "partials/contact-us-for-help.njk" %}
+    </div>
+  </div>
+{% endblock %}

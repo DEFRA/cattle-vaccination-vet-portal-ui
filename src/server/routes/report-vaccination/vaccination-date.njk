@@ -6,8 +6,8 @@
 
 {% block beforeContent %}
   {{ govukBackLink({
-    text: t("navigation.back", { name: farmName }),
-    href: "/work-orders/" + (workOrderSlug | urlencode)
+    text: backText,
+    href: backUrl
   }) }}
 {% endblock %}
 
@@ -30,7 +30,7 @@
         <span class="govuk-caption-m">{{ t("pages.vaccinationDate.caption", { name: farmName }) }}</span>
         {{ t("pages.vaccinationDate.question") }}
       {% endset %}
-      <form method="post" action="/work-orders/{{ workOrderSlug | urlencode }}/work-lists/{{ workListId | urlencode }}/report-vaccination/date">
+      <form method="post" action="{{ formUrl }}">
         <input type="hidden" name="crumb" value="{{ crumb }}">
         {{ govukDateInput({
           id: dateInputId,

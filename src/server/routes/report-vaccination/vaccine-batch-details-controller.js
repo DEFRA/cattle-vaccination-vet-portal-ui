@@ -1,6 +1,7 @@
 import { statusCodes } from '#/server/common/constants/status-codes.js'
 import { backendRequest } from '#/server/common/helpers/backend-client.js'
 import { monthYearParts } from '#/server/common/validation/date-parts.js'
+import { getVaccinationReportUrls } from './vaccination-report-urls.js'
 
 const pageKey = 'pages.vaccineBatchDetails'
 const sessionKey = 'vaccinationBatchDetailsDrafts'
@@ -13,7 +14,7 @@ const batchFields = ['vaccine', 'diluent'].map((type) => {
     numberId: `${type}-batch-number`,
     expiryId,
     expiryFields: expiryParts.map((part) => `${expiryId}-${part}`),
-    expirySchema: monthYearParts({ namePrefix: expiryId })
+    expirySchema: monthYearParts({ namePrefix: expiryId }).unknown()
   }
 })
 
@@ -34,8 +35,7 @@ function formValues(payload = {}) {
 function validateExpiry(request, batch, values) {
   const { type, expirySchema, expiryFields } = batch
   const { error, value } = expirySchema.validate(values, {
-    abortEarly: false,
-    allowUnknown: true
+    abortEarly: false
   })
 
   if (!error) {
@@ -110,15 +110,32 @@ function buildForm(request, values, validate) {
   return { batches, errorList, savedValues }
 }
 
+export function getCompletedBatchDetails(request) {
+  const { workOrderSlug, workListId } = request.params
+  const drafts = request.yar.get(sessionKey)
+  const values = formValues(drafts?.[workOrderSlug]?.[workListId])
+  const details = {}
+
+  for (const { type, numberId, expirySchema } of batchFields) {
+    const number = values[numberId].trim()
+    const { error, value: expiry } = expirySchema.validate(values)
+    if (!number || error) {
+      return undefined
+    }
+
+    details[type] = { number, expiry }
+  }
+
+  return details
+}
+
 async function handleBatchDetails(request, h, submitted) {
   const { workOrderSlug, workListId } = request.params
-  const encodedWorkOrderSlug = encodeURIComponent(workOrderSlug)
-  const taskListUrl = `/work-orders/${encodedWorkOrderSlug}`
-  const reportUrl = `${taskListUrl}/work-lists/${encodeURIComponent(workListId)}/report-vaccination`
+  const urls = getVaccinationReportUrls(request)
   let workOrder
 
   try {
-    workOrder = await backendRequest(`/workorders/${encodedWorkOrderSlug}`)
+    workOrder = await backendRequest(urls.workOrderPath)
   } catch (error) {
     if (error.statusCode !== statusCodes.notFound) {
       throw error
@@ -154,10 +171,17 @@ async function handleBatchDetails(request, h, submitted) {
       }
     })
 
-    const nextUrl = validate
-      ? `${reportUrl}/all-cattle-vaccinated`
-      : taskListUrl
-    return h.redirect(nextUrl).code(303)
+    if (!validate) {
+      return h.redirect(urls.taskListUrl).code(303)
+    }
+
+    return h
+      .redirect(
+        urls.editingFromCheckAnswers
+          ? urls.checkAnswersUrl
+          : urls.allCattleVaccinatedUrl
+      )
+      .code(303)
   }
 
   const title = request.t(`${pageKey}.title`)
@@ -175,8 +199,17 @@ async function handleBatchDetails(request, h, submitted) {
         ? `${request.t('pages.vaccinationDate.errorPageTitlePrefix')}: ${title}`
         : title,
       farmName,
-      dateUrl: `${reportUrl}/date`,
-      formUrl: `${reportUrl}/vaccine-batch-details`,
+      backUrl: urls.editingFromCheckAnswers
+        ? urls.checkAnswersUrl
+        : urls.dateUrl,
+      backText: request.t(
+        urls.editingFromCheckAnswers
+          ? 'pages.checkVaccinationAnswers.backToReview'
+          : `${pageKey}.back`
+      ),
+      formUrl:
+        urls.batchDetailsUrl +
+        (urls.editingFromCheckAnswers ? urls.editQuery : ''),
       batches,
       errorList
     })
