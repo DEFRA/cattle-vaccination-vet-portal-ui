@@ -5,23 +5,18 @@ import {
   getVaccinationReportDraft,
   updateVaccinationReportDraft
 } from './vaccination-report-draft.js'
+import { getVaccinationReportUrls } from './vaccination-report-urls.js'
 
 const pageKey = 'pages.allCattleVaccinated'
 const fieldName = 'all-cattle-vaccinated'
 
 async function handleAllCattleVaccinated(request, h, submitted) {
-  const { workOrderSlug, workListId } = request.params
-  const encodedWorkOrderSlug = encodeURIComponent(workOrderSlug)
-  const workListPath = `/work-lists/${encodeURIComponent(workListId)}`
-  const taskListUrl = `/work-orders/${encodedWorkOrderSlug}`
-  const reportUrl = `${taskListUrl}${workListPath}/report-vaccination`
+  const urls = getVaccinationReportUrls(request)
   const draft = getVaccinationReportDraft(request)
   let workList
 
   try {
-    workList = await backendRequest(
-      `/workorders/${encodedWorkOrderSlug}${workListPath}`
-    )
+    workList = await backendRequest(urls.workListPath)
   } catch (error) {
     if (error.statusCode !== statusCodes.notFound) {
       throw error
@@ -38,7 +33,7 @@ async function handleAllCattleVaccinated(request, h, submitted) {
   }
 
   if (!draft.vaccinationDate) {
-    return h.redirect(`${reportUrl}/date`).code(303)
+    return h.redirect(urls.dateUrl).code(303)
   }
 
   const answer = submitted
@@ -56,8 +51,11 @@ async function handleAllCattleVaccinated(request, h, submitted) {
       updateVaccinationReportDraft(request, { allCattleVaccinated: answer })
     }
 
-    // Return to the task list until the selection and review steps are available.
-    return h.redirect(taskListUrl).code(303)
+    const nextUrl =
+      answer === 'yes' && !saveForLater
+        ? urls.checkAnswersUrl
+        : urls.taskListUrl
+    return h.redirect(nextUrl).code(303)
   }
 
   const language = request.language?.split('-')[0]
@@ -72,8 +70,8 @@ async function handleAllCattleVaccinated(request, h, submitted) {
         : question,
       question,
       farmName: workList.cphName || workList.cphCode || workList.name,
-      batchDetailsUrl: `${reportUrl}/vaccine-batch-details`,
-      formUrl: `${reportUrl}/${fieldName}`,
+      batchDetailsUrl: urls.batchDetailsUrl,
+      formUrl: urls.allCattleVaccinatedUrl,
       fieldName,
       answer: validAnswer ? answer : undefined,
       errorMessage

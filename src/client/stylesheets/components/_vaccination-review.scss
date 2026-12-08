@@ -1,0 +1,23 @@
+@use "govuk-frontend" as *;
+
+.app-vaccination-review__change {
+  color: govuk-functional-colour(secondary-text);
+}
+
+.app-vaccination-review__number {
+  display: inline-block;
+  min-width: 2em;
+  margin-right: govuk-spacing(2);
+  font-weight: normal;
+  text-align: right;
+}
+
+.app-vaccination-review .govuk-summary-list__row:nth-child(5n):not(:last-child) {
+  border-bottom: 3px solid govuk-colour("black");
+}
+
+@include govuk-media-query($from: tablet) {
+  .app-vaccination-review .govuk-summary-list__key {
+    width: 40%;
+  }
+}

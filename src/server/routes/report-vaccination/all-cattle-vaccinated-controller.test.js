@@ -13,6 +13,7 @@ const reportUrl = `${taskListUrl}/work-lists/list-1/report-vaccination`
 const dateUrl = `${reportUrl}/date`
 const batchDetailsUrl = `${reportUrl}/vaccine-batch-details`
 const pageUrl = `${reportUrl}/all-cattle-vaccinated`
+const checkAnswersUrl = `${reportUrl}/check-answers`
 const dateValues = {
   'vaccination-date-day': '12',
   'vaccination-date-month': '10',
@@ -77,6 +78,18 @@ describe('all cattle vaccinated', () => {
     return request({ url: `${pageUrl}${query}` })
   }
 
+  async function openCheckAnswers(query = '') {
+    const question = await openQuestion()
+    const saved = await post(pageUrl, question, {
+      'all-cattle-vaccinated': 'yes',
+      action: 'continue'
+    })
+    expect(saved.statusCode).toBe(303)
+    expect(saved.headers.location).toBe(checkAnswersUrl)
+
+    return request({ url: checkAnswersUrl + query })
+  }
+
   beforeAll(async () => {
     server = await createServer()
     await server.initialize()
@@ -87,7 +100,18 @@ describe('all cattle vaccinated', () => {
     backendRequest.mockReset()
     backendRequest.mockResolvedValue({
       cph: { locationName: 'Tarbh Farm' },
-      cphName: 'Tarbh Farm'
+      cphName: 'Tarbh Farm',
+      cattle: [
+        { earTag: 'UK977985345673' },
+        {
+          earTag: 'UK977985345674',
+          lastVaccination: { cattleBCG: '2020-09-12' }
+        },
+        {
+          earTag: 'UK977985345675',
+          lastVaccination: { cattleBCG: '2020-02-12' }
+        }
+      ]
     })
   })
 
@@ -145,7 +169,9 @@ describe('all cattle vaccinated', () => {
         'all-cattle-vaccinated': answer
       })
       expect(saved.statusCode).toBe(303)
-      expect(saved.headers.location).toBe(taskListUrl)
+      expect(saved.headers.location).toBe(
+        answer === 'yes' ? checkAnswersUrl : taskListUrl
+      )
 
       const resumed = await request({ url: pageUrl })
       expect(
@@ -162,6 +188,190 @@ describe('all cattle vaccinated', () => {
       )
     }
   )
+
+  test('shows the vaccine details and status of each animal on the work list', async () => {
+    const page = await openCheckAnswers()
+    const $page = load(page.result)
+    const details = Object.fromEntries(
+      $page('.govuk-summary-list__row')
+        .map((_, row) => [
+          [
+            $page(row).find('dt').text().trim(),
+            $page(row).find('.govuk-summary-list__value').text().trim()
+          ]
+        ])
+        .get()
+    )
+
+    expect(page.statusCode).toBe(statusCodes.ok)
+    expect($page('h1').text()).toBe(
+      'Check your answers before submitting vaccination details'
+    )
+    expect($page('.govuk-caption-l').text()).toBe(
+      'Report bTB vaccination for Tarbh Farm'
+    )
+    expect(details).toMatchObject({
+      'Date of vaccination': '12 October 2020',
+      'Is the job complete?': 'Yes',
+      'Vaccine batch number': '125007G',
+      'Batch expiry date': 'December 2033',
+      'Diluent number': '1212',
+      'Diluent expiry date': 'January 2027',
+      'Vaccinated cattle': '2',
+      'Ineligible cattle': '1',
+      '1 UK 977985 345673': 'Vaccinated',
+      '2 UK 977985 345674':
+        'Not eligible: earliest vaccination date 12/05/2021',
+      '3 UK 977985 345675': 'Vaccinated'
+    })
+    expect($page('.govuk-back-link').attr('href')).toBe(pageUrl)
+    expect(
+      $page('.govuk-summary-list__actions a[aria-disabled="true"]:not([href])')
+    ).toHaveLength(5)
+    expect($page('button[disabled]').text().trim()).toBe(
+      'Submit vaccination details'
+    )
+    expect($page('a.govuk-button--secondary').attr('href')).toBe(taskListUrl)
+  })
+
+  test('shows translated review labels and dates in Welsh', async () => {
+    const page = await openCheckAnswers('?lang=cy')
+    const $page = load(page.result)
+
+    expect(page.statusCode).toBe(statusCodes.ok)
+    expect($page('h1').text()).toBe(
+      'Gwiriwch eich atebion cyn cyflwyno manylion y brechiad'
+    )
+    expect($page('.govuk-summary-list__value').first().text().trim()).toBe(
+      '12 Hydref 2020'
+    )
+    expect($page('.govuk-summary-list__value').eq(3).text().trim()).toBe(
+      'Rhagfyr 2033'
+    )
+  })
+
+  test.each([
+    {
+      stepUrl: dateUrl,
+      linkText: 'Change date of vaccination',
+      field: 'vaccination-date-day',
+      given: '12',
+      values: dateValues,
+      changed: '13',
+      updated: '13 October 2020'
+    },
+    {
+      stepUrl: batchDetailsUrl,
+      linkText: 'Change vaccine and diluent batch details',
+      field: 'diluent-batch-number',
+      given: '1212',
+      values: batchValues,
+      changed: 'DIL-42',
+      updated: 'DIL-42'
+    }
+  ])(
+    'returns to the review after changing $field',
+    async ({ stepUrl, linkText, field, given, values, changed, updated }) => {
+      const page = await openCheckAnswers()
+      const $page = load(page.result)
+      const link = $page('.govuk-summary-list__actions a[href]').filter(
+        (_, element) => $page(element).text().trim() === linkText
+      )
+      const editUrl = link.attr('href')
+      expect(editUrl).toBe(stepUrl + '?from=check-answers')
+
+      const edit = await request({ url: editUrl })
+      const $edit = load(edit.result)
+      expect(edit.statusCode).toBe(statusCodes.ok)
+      expect($edit('.govuk-back-link').attr('href')).toBe(checkAnswersUrl)
+      expect(
+        $edit(`form[action="${editUrl}"] input[name="${field}"]`).val()
+      ).toBe(given)
+      expect(
+        $edit(`form[action="${editUrl}"] input[name="crumb"]`).val()
+      ).toBeTruthy()
+
+      const rejected = await post(
+        editUrl,
+        edit,
+        { ...values, [field]: changed },
+        null
+      )
+      expect(rejected.statusCode).toBe(statusCodes.forbidden)
+
+      const invalidEdit = await post(editUrl, edit, {
+        ...values,
+        [field]: ''
+      })
+      expect(invalidEdit.statusCode).toBe(statusCodes.badRequest)
+      expect(
+        load(invalidEdit.result)(`form[action="${editUrl}"]`)
+      ).toHaveLength(1)
+
+      const saved = await post(editUrl, invalidEdit, {
+        ...values,
+        [field]: changed
+      })
+      expect(saved.statusCode).toBe(303)
+      expect(saved.headers.location).toBe(checkAnswersUrl)
+
+      const review = await request({ url: saved.headers.location })
+      expect(
+        load(review.result)('.govuk-summary-list__value').text()
+      ).toContain(updated)
+    }
+  )
+
+  test('redirects to the first incomplete step and only reviews a Yes answer', async () => {
+    const initialReview = await request({ url: checkAnswersUrl })
+    expect(initialReview.headers.location).toBe(dateUrl)
+
+    const date = await request({ url: dateUrl })
+    await post(dateUrl, date, dateValues)
+    const reviewWithoutBatch = await request({ url: checkAnswersUrl })
+    expect(reviewWithoutBatch.headers.location).toBe(batchDetailsUrl)
+
+    const batch = await request({ url: batchDetailsUrl })
+    await post(batchDetailsUrl, batch, batchValues)
+    const question = await request({ url: pageUrl })
+    await post(pageUrl, question, { 'all-cattle-vaccinated': 'no' })
+    const unsupportedReview = await request({ url: checkAnswersUrl })
+    expect(unsupportedReview.headers.location).toBe(pageUrl)
+  })
+
+  test.each([
+    [404, 404],
+    [502, 500]
+  ])(
+    'handles a work list request that fails with %i',
+    async (upstreamStatus, pageStatus) => {
+      await openCheckAnswers()
+      backendRequest.mockRejectedValueOnce(
+        Object.assign(new Error('Work list request failed'), {
+          statusCode: upstreamStatus
+        })
+      )
+
+      const page = await request({ url: checkAnswersUrl })
+
+      expect(page.statusCode).toBe(pageStatus)
+      expect(load(page.result)('h1').text()).not.toContain('Check your answers')
+    }
+  )
+
+  test('saves a Yes answer for later and returns to the task list', async () => {
+    const question = await openQuestion()
+    const saved = await post(pageUrl, question, {
+      'all-cattle-vaccinated': 'yes',
+      action: 'save-for-later'
+    })
+
+    expect(saved.statusCode).toBe(303)
+    expect(saved.headers.location).toBe(taskListUrl)
+    expect((await request({ url: checkAnswersUrl })).statusCode).toBe(
+      statusCodes.ok
+    )
+  })
 
   test.each([
     { answers: [] },
