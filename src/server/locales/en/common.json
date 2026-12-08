@@ -5,7 +5,22 @@
   "navigation": {
     "home": "Home",
     "about": "About",
-    "workOrders": "Work orders"
+    "workOrders": "Work orders",
+    "continue": "Continue and save",
+    "saveForLater": "Save and continue later",
+    "back": "Back to {{name}} task list"
+  },
+  "dates": {
+    "day": "Day",
+    "month": "Month",
+    "year": "Year"
+  },
+  "contactHelp": {
+    "title": "Contact us for help",
+    "description": "If you have a question about the bTB vaccination programme or need help using this service, contact the [helpline name].",
+    "telephone": "Telephone: [phone number]",
+    "email": "Email: [email address]",
+    "openingHours": "[Opening hours]"
   },
   "pages": {
     "home": {
@@ -49,12 +64,6 @@
       "caption": "Report bTB vaccination for {{name}}",
       "question": "What was the date of vaccination?",
       "hint": "For example, 20 4 2028",
-      "day": "Day",
-      "month": "Month",
-      "year": "Year",
-      "continue": "Continue and save",
-      "saveForLater": "Save and continue later",
-      "back": "Back to {{name}} task list",
       "notFound": "Page not found",
       "errorTitle": "There is a problem",
       "errorPageTitlePrefix": "Error",
@@ -69,6 +78,27 @@
         "missingDayMonthYear": "Vaccination date must include a day, month and year",
         "invalid": "Vaccination date must be a real date",
         "future": "The vaccination date must be today or in the past"
+      }
+    },
+    "vaccineBatchDetails": {
+      "title": "Enter vaccine batch details",
+      "back": "Back to vaccination date",
+      "batch": "Vaccine batch",
+      "numberHint": "For example, 125007G",
+      "expiryHint": "For example, 4 2033",
+      "vaccine": {
+        "requiredNumber": "Enter the vaccine batch number",
+        "requiredExpiry": "Enter the vaccine expiry date",
+        "missingMonth": "Vaccine expiry date must include a month",
+        "missingYear": "Vaccine expiry date must include a year",
+        "invalidExpiry": "Enter a valid vaccine expiry date, for example 4 2033"
+      },
+      "diluent": {
+        "requiredNumber": "Enter the diluent batch number",
+        "requiredExpiry": "Enter the diluent expiry date",
+        "missingMonth": "Diluent expiry date must include a month",
+        "missingYear": "Diluent expiry date must include a year",
+        "invalidExpiry": "Enter a valid diluent expiry date, for example 4 2033"
       }
     },
     "workList": {

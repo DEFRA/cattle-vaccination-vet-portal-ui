@@ -1,0 +1,8 @@
+{% from "govuk/components/details/macro.njk" import govukDetails %}
+
+{% call govukDetails({ summaryText: t("contactHelp.title") }) %}
+  <p class="govuk-body">{{ t("contactHelp.description") }}</p>
+  <p class="govuk-body govuk-!-margin-bottom-1">{{ t("contactHelp.telephone") }}</p>
+  <p class="govuk-body govuk-!-margin-bottom-1">{{ t("contactHelp.email") }}</p>
+  <p class="govuk-body">{{ t("contactHelp.openingHours") }}</p>
+{% endcall %}
