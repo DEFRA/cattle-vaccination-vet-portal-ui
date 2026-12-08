@@ -99,7 +99,9 @@
         "missingMonth": "Rhaid i ddyddiad dod i ben yr hydoddyn gynnwys mis",
         "missingYear": "Rhaid i ddyddiad dod i ben yr hydoddyn gynnwys blwyddyn",
         "invalidExpiry": "Nodwch ddyddiad dod i ben dilys ar gyfer yr hydoddyn, er enghraifft 4 2033"
-      }
+      },
+      "optionalDiluent": "Gadewch fanylion yr hydoddyn yn wag os na wnaethoch ddefnyddio hydoddyn.",
+      "numberTooLong": "Rhaid i rif y swp fod yn 80 o nodau neu lai"
     },
     "allCattleVaccinated": {
       "question": "A gafodd yr holl wartheg eu brechu ar {{date}}?",
@@ -131,7 +133,10 @@
       "cattleRange": "Tudalen {{page}} o {{total}} - ystod gwartheg {{range}}",
       "submitHeading": "Cyflwynwch fanylion y brechiad nawr",
       "declaration": "Drwy gyflwyno manylion y brechiad, rydych yn cadarnhau, hyd eithaf eich gwybodaeth, fod y manylion rydych yn eu rhoi yn gywir.",
-      "submit": "Cyflwyno manylion y brechiad"
+      "submit": "Cyflwyno manylion y brechiad",
+      "notProvided": "Heb ei ddarparu",
+      "submitError": "Nid oedd modd inni gadarnhau bod eich adroddiad brechu wedi’i gyflwyno. Rhowch gynnig arall arni yn nes ymlaen. Os bydd y broblem yn parhau, cysylltwch â ni am help.",
+      "reviewChanged": "Mae eich atebion wedi newid. Gwiriwch nhw eto cyn cyflwyno."
     },
     "workList": {
       "title": "{{name}} - rhestr frechu bTB",
@@ -168,6 +173,10 @@
     },
     "cookies": {
       "title": "Cwcis"
+    },
+    "vaccinationConfirmation": {
+      "title": "Adroddiad brechu wedi’i gyflwyno",
+      "reportMore": "Rhoi gwybod am ragor o frechiadau"
     }
   },
   "govuk-analytics-consent": {

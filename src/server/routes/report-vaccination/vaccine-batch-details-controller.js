@@ -60,6 +60,13 @@ function validateExpiry(request, batch, values) {
   }
 }
 
+function isOmittedDiluent({ type, numberId, expiryFields }, values) {
+  return (
+    type === 'diluent' &&
+    [numberId, ...expiryFields].every((id) => !values[id].trim())
+  )
+}
+
 function buildForm(request, values, validate) {
   const errorList = []
   const savedValues = { ...values }
@@ -67,11 +74,14 @@ function buildForm(request, values, validate) {
   const batches = batchFields.map((batch) => {
     const { type, numberId, expiryId, expiryFields } = batch
     const number = values[numberId].trim()
-    const numberError =
-      validate && !number
-        ? request.t(`${pageKey}.${type}.requiredNumber`)
-        : undefined
-    const expiry = validate ? validateExpiry(request, batch, values) : {}
+    const validateBatch = validate && !isOmittedDiluent(batch, values)
+    let numberError
+    if (validateBatch && !number) {
+      numberError = request.t(`${pageKey}.${type}.requiredNumber`)
+    } else if (validateBatch && number.length > 80) {
+      numberError = request.t(`${pageKey}.numberTooLong`)
+    }
+    const expiry = validateBatch ? validateExpiry(request, batch, values) : {}
 
     if (numberError) {
       errorList.push({ text: numberError, href: `#${numberId}` })
@@ -82,7 +92,7 @@ function buildForm(request, values, validate) {
         text: expiry.errorMessage,
         href: `#${expiry.invalidFields[0]}`
       })
-    } else if (validate) {
+    } else if (validateBatch) {
       const [year, month] = expiry.value.split('-')
       savedValues[expiryFields[0]] = month
       savedValues[expiryFields[1]] = year
@@ -91,6 +101,7 @@ function buildForm(request, values, validate) {
 
     return {
       numberId,
+      optional: type === 'diluent',
       numberLabel: request.t(`pages.workList.${type}BatchNumber`),
       numberValue: values[numberId],
       numberError,
@@ -116,10 +127,14 @@ export function getCompletedBatchDetails(request) {
   const values = formValues(drafts?.[workOrderSlug]?.[workListId])
   const details = {}
 
-  for (const { type, numberId, expirySchema } of batchFields) {
+  for (const batch of batchFields) {
+    if (isOmittedDiluent(batch, values)) {
+      continue
+    }
+    const { type, numberId, expirySchema } = batch
     const number = values[numberId].trim()
     const { error, value: expiry } = expirySchema.validate(values)
-    if (!number || error) {
+    if (!number || number.length > 80 || error) {
       return undefined
     }
 

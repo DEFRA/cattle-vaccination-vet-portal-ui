@@ -66,20 +66,20 @@ describe('all cattle vaccinated', () => {
     })
   }
 
-  async function openQuestion(query = '') {
+  async function openQuestion(query = '', batch = batchValues) {
     const datePage = await request({ url: dateUrl })
     const savedDate = await post(dateUrl, datePage, dateValues)
     expect(savedDate.headers.location).toBe(batchDetailsUrl)
 
     const batchPage = await request({ url: batchDetailsUrl })
-    const savedBatch = await post(batchDetailsUrl, batchPage, batchValues)
+    const savedBatch = await post(batchDetailsUrl, batchPage, batch)
     expect(savedBatch.headers.location).toBe(pageUrl)
 
     return request({ url: `${pageUrl}${query}` })
   }
 
-  async function openCheckAnswers(query = '') {
-    const question = await openQuestion()
+  async function openCheckAnswers(query = '', batch = batchValues) {
+    const question = await openQuestion('', batch)
     const saved = await post(pageUrl, question, {
       'all-cattle-vaccinated': 'yes',
       action: 'continue'
@@ -102,12 +102,14 @@ describe('all cattle vaccinated', () => {
       cph: { locationName: 'Tarbh Farm' },
       cphName: 'Tarbh Farm',
       cattle: [
-        { earTag: 'UK977985345673' },
+        { id: 'a01000000000001', earTag: 'UK977985345673' },
         {
+          id: 'a01000000000002',
           earTag: 'UK977985345674',
           lastVaccination: { cattleBCG: '2020-09-12' }
         },
         {
+          id: 'a01000000000003',
           earTag: 'UK977985345675',
           lastVaccination: { cattleBCG: '2020-02-12' }
         }
@@ -228,10 +230,115 @@ describe('all cattle vaccinated', () => {
     expect(
       $page('.govuk-summary-list__actions a[aria-disabled="true"]:not([href])')
     ).toHaveLength(5)
-    expect($page('button[disabled]').text().trim()).toBe(
+    const form = $page(`form[method="post"][action="${checkAnswersUrl}"]`)
+    expect(form.find('input[name="crumb"]').val()).toBeTruthy()
+    expect(form.find('button[type="submit"]:enabled').text().trim()).toBe(
       'Submit vaccination details'
     )
     expect($page('a.govuk-button--secondary').attr('href')).toBe(taskListUrl)
+  })
+
+  function submitReview(page, crumb) {
+    return post(
+      checkAnswersUrl,
+      page,
+      { reviewKey: load(page.result)('[name="reviewKey"]').val() },
+      crumb
+    )
+  }
+
+  test.each([true, false])(
+    'submits the reviewed cattle and batches (diluent %s)',
+    async (withDiluent) => {
+      const batch = withDiluent
+        ? batchValues
+        : Object.fromEntries(
+            Object.entries(batchValues).filter(([key]) =>
+              key.startsWith('vaccine-')
+            )
+          )
+      const review = await openCheckAnswers('', batch)
+      if (!withDiluent) {
+        expect(
+          load(review.result)('.govuk-summary-list__value').text()
+        ).toContain('Not provided')
+      }
+      backendRequest.mockClear().mockResolvedValueOnce({ id: 'visit-1' })
+      const saved = await submitReview(review)
+      expect(backendRequest).toHaveBeenCalledExactlyOnceWith(
+        '/workorders/BTBWOV-00002/work-lists/list-1/vaccination-reports',
+        {
+          method: 'POST',
+          body: {
+            vaccinationDate: '2020-10-12',
+            vaccine: { number: '125007G', expiry: '2033-12' },
+            ...(withDiluent
+              ? { diluent: { number: '1212', expiry: '2027-01' } }
+              : {}),
+            animalIds: ['a01000000000001', 'a01000000000003']
+          }
+        }
+      )
+      expect(saved.statusCode).toBe(303)
+      expect(saved.headers.location).toBe(`${reportUrl}/confirmation`)
+      const confirmation = await request({ url: saved.headers.location })
+      expect(load(confirmation.result)('.govuk-panel h1').text().trim()).toBe(
+        'Vaccination report submitted'
+      )
+      const repeated = await submitReview(review)
+      expect(repeated.headers.location).toBe(saved.headers.location)
+      expect(backendRequest).toHaveBeenCalledTimes(1)
+    }
+  )
+
+  test('preserves the checked answers and lets the vet retry after a failed submission', async () => {
+    const review = await openCheckAnswers('?lang=cy')
+    backendRequest
+      .mockClear()
+      .mockRejectedValueOnce(new Error('Service unavailable'))
+    const failed = await submitReview(review)
+    expect(failed.statusCode).toBe(statusCodes.serviceUnavailable)
+    const $page = load(failed.result)
+    expect($page('h1').text()).toBe(load(review.result)('h1').text())
+    expect($page('.govuk-error-summary').text()).toContain(
+      'Rhowch gynnig arall arni'
+    )
+    expect($page('.govuk-summary-list__value').text()).toContain('125007G')
+    expect($page('form input[name="crumb"]').val()).toBeTruthy()
+    expect($page('title').text()).toContain('Gwall')
+    expect(backendRequest).toHaveBeenCalledTimes(1)
+    expect(
+      (await request({ url: `${reportUrl}/confirmation` })).headers.location
+    ).toBe(checkAnswersUrl)
+    backendRequest.mockResolvedValueOnce({ id: 'visit-1' })
+    expect((await submitReview(failed)).headers.location).toBe(
+      `${reportUrl}/confirmation`
+    )
+  })
+
+  test.each([null, 'invalid'])(
+    'rejects report submission with crumb %s',
+    async (crumb) => {
+      const review = await openCheckAnswers()
+      backendRequest.mockClear()
+      expect((await submitReview(review, crumb)).statusCode).toBe(
+        statusCodes.forbidden
+      )
+      expect(backendRequest).not.toHaveBeenCalled()
+    }
+  )
+
+  test('requires a fresh review when the answers changed in another tab', async () => {
+    const review = await openCheckAnswers()
+    const edit = await request({ url: dateUrl })
+    await post(dateUrl, edit, { ...dateValues, 'vaccination-date-day': '13' })
+    backendRequest.mockClear()
+    const stale = await submitReview(review)
+    expect(stale.statusCode).toBe(statusCodes.conflict)
+    expect(load(stale.result)('.govuk-error-summary').text()).toContain(
+      'Your answers have changed'
+    )
+    expect(backendRequest).not.toHaveBeenCalled()
   })
 
   test('shows translated review labels and dates in Welsh', async () => {

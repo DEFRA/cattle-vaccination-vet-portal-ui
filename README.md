@@ -11,6 +11,7 @@ Core delivery platform Node.js Frontend Template.
 - [Server-side Caching](#server-side-caching)
 - [Redis](#redis)
 - [Translations](#translations)
+- [Vaccination reports](#vaccination-reports)
 - [Cookie consent](#cookie-consent)
 - [Local Development](#local-development)
   - [Setup](#setup)
@@ -67,6 +68,12 @@ Nunjucks templates can use `{{ t('key') }}` for translations. The language is de
 parameter, `i18next` cookie, or `Accept-Language` header, in that order. Selecting a language with `?lang=cy` stores it
 in the `i18next` cookie for future requests. Other or unsupported languages fall back to English. Add strings to
 `src/server/locales/en/common.json` and `src/server/locales/cy/common.json`.
+
+## Vaccination reports
+
+After entering the vaccination date and batch details and confirming that all eligible cattle were vaccinated, the vet can submit the report from **Check your answers**. The diluent fields can be left blank. The portal shows confirmation when the backend returns a Salesforce visit ID. If submission fails, the checked answers and retry button remain available alongside the support details.
+
+This journey requires a backend with the vaccination reports endpoint and its Salesforce package deployed.
 
 ## Cookie consent
 

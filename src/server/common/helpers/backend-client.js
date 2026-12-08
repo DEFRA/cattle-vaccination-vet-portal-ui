@@ -14,10 +14,15 @@ export async function getBackendAuthHeaders() {
   return { authorization: `Bearer ${token}` }
 }
 
-export async function backendRequest(path, { method = 'GET' } = {}) {
+export async function backendRequest(path, { method = 'GET', body } = {}) {
   const baseUrl = config.get('backend.baseUrl').replace(/\/$/, '')
   const headers = await getBackendAuthHeaders()
-  const response = await fetch(`${baseUrl}${path}`, { method, headers })
+  const options = { method, headers }
+  if (body !== undefined) {
+    headers['content-type'] = 'application/json'
+    options.body = JSON.stringify(body)
+  }
+  const response = await fetch(`${baseUrl}${path}`, options)
 
   if (!response.ok) {
     const error = new Error(

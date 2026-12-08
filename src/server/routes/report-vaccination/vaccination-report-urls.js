@@ -15,6 +15,7 @@ export function getVaccinationReportUrls(request) {
     batchDetailsUrl: `${reportUrl}/vaccine-batch-details`,
     allCattleVaccinatedUrl: `${reportUrl}/all-cattle-vaccinated`,
     checkAnswersUrl: `${reportUrl}/${checkAnswersStep}`,
+    confirmationUrl: `${reportUrl}/confirmation`,
     editQuery: `?from=${checkAnswersStep}`,
     editingFromCheckAnswers: request.query.from === checkAnswersStep
   }
