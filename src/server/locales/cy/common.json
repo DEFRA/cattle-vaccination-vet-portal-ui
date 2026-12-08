@@ -101,6 +101,14 @@
         "invalidExpiry": "Nodwch ddyddiad dod i ben dilys ar gyfer yr hydoddyn, er enghraifft 4 2033"
       }
     },
+    "allCattleVaccinated": {
+      "question": "A gafodd yr holl wartheg eu brechu ar {{date}}?",
+      "hint": "Bydd dewis ‘Do’ yn nodi bod yr holl wartheg sy’n weddill wedi cael eu brechu.",
+      "yes": "Do",
+      "no": "Naddo",
+      "back": "Yn ôl i fanylion swp y brechlyn",
+      "required": "Dewiswch do os cafodd yr holl wartheg eu brechu"
+    },
     "workList": {
       "title": "{{name}} - rhestr frechu bTB",
       "heading": "{{name}} - rhestr frechu bTB",

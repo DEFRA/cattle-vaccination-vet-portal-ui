@@ -105,7 +105,9 @@ describe('vaccine batch details', () => {
     const saved = await submitBatch(server, page, validValues)
 
     expect(saved.statusCode).toBe(303)
-    expect(saved.headers.location).toBe(taskListUrl)
+    expect(saved.headers.location).toBe(
+      pageUrl.replace(/\/vaccine-batch-details$/, '/all-cattle-vaccinated')
+    )
 
     const revisited = await server.inject({
       url: pageUrl,

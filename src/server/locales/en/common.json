@@ -101,6 +101,14 @@
         "invalidExpiry": "Enter a valid diluent expiry date, for example 4 2033"
       }
     },
+    "allCattleVaccinated": {
+      "question": "Were all cattle vaccinated on {{date}}?",
+      "hint": "Selecting ‘Yes’ will mark all remaining cattle as vaccinated.",
+      "yes": "Yes",
+      "no": "No",
+      "back": "Back to vaccine batch details",
+      "required": "Select yes if all cattle were vaccinated"
+    },
     "workList": {
       "title": "{{name}} - bTB vaccination list",
       "heading": "{{name}} - bTB vaccination list",

@@ -3,8 +3,11 @@ import { format } from 'date-fns'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
 import { backendRequest } from '#/server/common/helpers/backend-client.js'
 import { dateFields, dateParts } from '#/server/common/validation/date-parts.js'
+import {
+  getVaccinationReportDraft,
+  updateVaccinationReportDraft
+} from './vaccination-report-draft.js'
 
-const sessionKey = 'vaccinationReportDrafts'
 const dateInputId = 'vaccination-date'
 const dateFieldIds = Object.fromEntries(
   dateFields.map((part) => [part, `${dateInputId}-${part}`])
@@ -169,11 +172,13 @@ async function renderVaccinationDate(request, h, values, validation) {
 
 export const vaccinationDateController = {
   async handler(request, h) {
-    const { workOrderSlug, workListId } = request.params
-    const drafts = request.yar.get(sessionKey) ?? {}
-    const storedDate = drafts[workOrderSlug]?.[workListId]?.vaccinationDate
+    const { vaccinationDate } = getVaccinationReportDraft(request)
 
-    return renderVaccinationDate(request, h, valuesFromStoredDate(storedDate))
+    return renderVaccinationDate(
+      request,
+      h,
+      valuesFromStoredDate(vaccinationDate)
+    )
   }
 }
 
@@ -187,13 +192,8 @@ export const saveVaccinationDateController = {
     }
 
     const { workOrderSlug, workListId } = request.params
-    const drafts = request.yar.get(sessionKey) ?? {}
-    request.yar.set(sessionKey, {
-      ...drafts,
-      [workOrderSlug]: {
-        ...drafts[workOrderSlug],
-        [workListId]: { vaccinationDate: validation.value }
-      }
+    updateVaccinationReportDraft(request, {
+      vaccinationDate: validation.value
     })
 
     return h
