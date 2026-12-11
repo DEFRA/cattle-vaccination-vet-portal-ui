@@ -71,7 +71,9 @@ in the `i18next` cookie for future requests. Other or unsupported languages fall
 
 ## Vaccination reports
 
-After entering the vaccination date and batch details and confirming that all eligible cattle were vaccinated, the vet can submit the report from **Check your answers**. The diluent fields can be left blank. The portal shows confirmation when the backend returns a Salesforce visit ID. If submission fails, the checked answers and retry button remain available alongside the support details.
+After entering the vaccination date and batch details, choose **Yes** if all eligible cattle were vaccinated, or **No** to select individual cattle. The selection form uses the printable work list’s row numbers and page ranges. The form shows one sheet at a time. **Continue and save** saves that sheet’s ticks and opens the next sheet at its own URL, such as `/select-vaccinated-cattle/page-2`. Earlier sheets keep their selections. The final sheet continues to **Check your answers**. **Save and continue later** saves the selection and returns to the farm’s task list.
+
+The vet can submit the reviewed cattle from **Check your answers**. The diluent fields can be left blank. The portal shows confirmation when the backend returns a Salesforce visit ID. If submission fails, the checked answers and retry button remain available alongside the support details.
 
 This journey requires a backend with the vaccination reports endpoint and its Salesforce package deployed.
 

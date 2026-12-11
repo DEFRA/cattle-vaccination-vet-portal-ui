@@ -136,7 +136,8 @@
       "submit": "Submit vaccination details",
       "notProvided": "Not provided",
       "submitError": "We could not confirm that your vaccination report was submitted. Try again later. If the problem continues, contact us for help.",
-      "reviewChanged": "Your answers have changed. Check them again before submitting."
+      "reviewChanged": "Your answers have changed. Check them again before submitting.",
+      "notVaccinated": "Not vaccinated"
     },
     "workList": {
       "title": "{{name}} - bTB vaccination list",
@@ -177,6 +178,16 @@
     "vaccinationConfirmation": {
       "title": "Vaccination report submitted",
       "reportMore": "Report more vaccinations"
+    },
+    "selectCattle": {
+      "title": "Select all vaccinated cattle",
+      "earTag": "Select ear tag number",
+      "comments": "Comments",
+      "dob": "Date of birth",
+      "male": "Male",
+      "female": "Female",
+      "unknown": "Unknown",
+      "empty": "There are no cattle on this work list."
     }
   },
   "govuk-analytics-consent": {

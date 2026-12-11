@@ -136,7 +136,8 @@
       "submit": "Cyflwyno manylion y brechiad",
       "notProvided": "Heb ei ddarparu",
       "submitError": "Nid oedd modd inni gadarnhau bod eich adroddiad brechu wedi’i gyflwyno. Rhowch gynnig arall arni yn nes ymlaen. Os bydd y broblem yn parhau, cysylltwch â ni am help.",
-      "reviewChanged": "Mae eich atebion wedi newid. Gwiriwch nhw eto cyn cyflwyno."
+      "reviewChanged": "Mae eich atebion wedi newid. Gwiriwch nhw eto cyn cyflwyno.",
+      "notVaccinated": "Heb ei frechu"
     },
     "workList": {
       "title": "{{name}} - rhestr frechu bTB",
@@ -177,6 +178,16 @@
     "vaccinationConfirmation": {
       "title": "Adroddiad brechu wedi’i gyflwyno",
       "reportMore": "Rhoi gwybod am ragor o frechiadau"
+    },
+    "selectCattle": {
+      "title": "Dewiswch yr holl wartheg sydd wedi’u brechu",
+      "earTag": "Dewiswch rif y tag clust",
+      "comments": "Sylwadau",
+      "dob": "Dyddiad geni",
+      "male": "Gwryw",
+      "female": "Benyw",
+      "unknown": "Anhysbys",
+      "empty": "Nid oes gwartheg ar y rhestr waith hon."
     }
   },
   "govuk-analytics-consent": {

@@ -71,13 +71,13 @@ function getVaccinationStatus(vaccinationDate, asAt, t) {
 }
 
 export function buildWorkListRows(cattle, t, asAt = new Date()) {
-  const rows = cattle.map((animal, index) => {
+  const rows = cattle.map((animal) => {
     const vaccinationDate = animal.lastVaccination?.cattleBCG
     const vaccinationStatus = getVaccinationStatus(vaccinationDate, asAt, t)
 
     return {
       ...animal,
-      number: index + 1,
+      selectionKey: animal.id || animal.earTag,
       dob: animal.dob ? formatDate(animal.dob, 'dd/MM/yyyy') : '',
       ...vaccinationStatus,
       earTagParts: splitEarTag(animal.earTag)
@@ -93,8 +93,15 @@ export function buildWorkListRows(cattle, t, asAt = new Date()) {
     return counts
   }, {})
 
-  return rows.map((row) => ({
+  rows.sort(
+    (left, right) =>
+      left.earTagParts.lastFour.localeCompare(right.earTagParts.lastFour) ||
+      left.earTagParts.prefix.localeCompare(right.earTagParts.prefix)
+  )
+
+  return rows.map((row, index) => ({
     ...row,
+    number: index + 1,
     hasDuplicateLastFour: lastFourCounts[row.earTagParts.lastFour] > 1
   }))
 }

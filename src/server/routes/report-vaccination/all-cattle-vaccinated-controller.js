@@ -51,11 +51,12 @@ async function handleAllCattleVaccinated(request, h, submitted) {
       updateVaccinationReportDraft(request, { allCattleVaccinated: answer })
     }
 
-    const nextUrl =
-      answer === 'yes' && !saveForLater
-        ? urls.checkAnswersUrl
-        : urls.taskListUrl
-    return h.redirect(nextUrl).code(303)
+    if (saveForLater) {
+      return h.redirect(urls.taskListUrl).code(303)
+    }
+    return h
+      .redirect(answer === 'yes' ? urls.checkAnswersUrl : urls.selectCattleUrl)
+      .code(303)
   }
 
   const language = request.language?.split('-')[0]

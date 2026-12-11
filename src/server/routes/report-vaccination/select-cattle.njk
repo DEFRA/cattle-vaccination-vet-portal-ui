@@ -1,0 +1,60 @@
+{% extends 'layouts/page.njk' %}
+{% from "govuk/components/back-link/macro.njk" import govukBackLink %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+
+{% block beforeContent %}
+  {{ govukBackLink({ text: t("pages.checkVaccinationAnswers.back"), href: backUrl }) }}
+{% endblock %}
+
+{% block content %}
+  <span class="govuk-caption-l">{{ t("pages.vaccinationDate.caption", { name: farmName, interpolation: { escapeValue: false } }) }}</span>
+  <h1 class="govuk-heading-l">{{ pageTitle }}</h1>
+
+  <form method="post" enctype="multipart/form-data" action="{{ formUrl }}">
+    <input type="hidden" name="crumb" value="{{ crumb }}">
+
+    {% if sheet %}
+      <section aria-labelledby="page-{{ pageNumber }}">
+        <h2 class="govuk-heading-m" id="page-{{ pageNumber }}">{{ t("pages.checkVaccinationAnswers.cattleRange", { page: pageNumber, total: totalPages, range: sheet.range }) }}</h2>
+        <div class="app-cattle-table" role="region" aria-labelledby="page-{{ pageNumber }}" tabindex="0">
+          <table class="govuk-table" aria-labelledby="page-{{ pageNumber }}">
+            <thead class="govuk-table__head">
+              <tr class="govuk-table__row">
+                {% for key in ["workList.number", "selectCattle.earTag", "selectCattle.comments", "selectCattle.dob", "workList.sex", "workList.breed"] %}
+                  <th class="govuk-table__header" scope="col">{{ t("pages." + key) }}</th>
+                {% endfor %}
+              </tr>
+            </thead>
+            <tbody class="govuk-table__body">
+              {% for row in sheet.rows %}
+                <tr class="govuk-table__row">
+                  <td class="govuk-table__cell"><strong>{{ row.number }}</strong></td>
+                  <td class="govuk-table__cell">
+                    <div class="govuk-checkboxes__item">
+                      <input class="govuk-checkboxes__input" type="checkbox" id="animal-{{ row.number }}" name="cattle" value="{{ row.selectionKey }}"{% if row.checked %} checked{% endif %}{% if row.isIneligible or not row.selectionKey %} disabled{% endif %}
+                        {% if row.vaccinationNote %} aria-describedby="note-{{ row.number }}"{% endif %}>
+                      <label class="govuk-label govuk-checkboxes__label" for="animal-{{ row.number }}">
+                        {% if row.earTag %}{{ row.earTagParts.prefix }}<span{% if row.hasDuplicateLastFour %} class="app-work-list__last-four--duplicate" title="{{ t('pages.workList.duplicateEarTag') }}"{% endif %}>{{ row.earTagParts.lastFour }}</span>{% else %}{{ t("pages.checkVaccinationAnswers.missingEarTag") }}{% endif %}
+                      </label>
+                    </div>
+                  </td>
+                  <td class="govuk-table__cell" id="note-{{ row.number }}">{{ row.vaccinationNote }}</td>
+                  <td class="govuk-table__cell">{{ row.dob }}</td>
+                  <td class="govuk-table__cell">{% if row.sex %}{{ t("pages.selectCattle." + (row.sex | lower)) if row.sex in ["Male", "Female", "Unknown"] else row.sex }}{% endif %}</td>
+                  <td class="govuk-table__cell">{{ row.breed }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    {% else %}
+      <p class="govuk-body">{{ t("pages.selectCattle.empty") }}</p>
+    {% endif %}
+    <div class="govuk-button-group">
+      {{ govukButton({ text: t("navigation.continue"), name: "action", value: "continue" }) }}
+      {{ govukButton({ text: t("navigation.saveForLater"), name: "action", value: "save-for-later", classes: "govuk-button--secondary" }) }}
+    </div>
+  </form>
+  {% include "partials/contact-us-for-help.njk" %}
+{% endblock %}

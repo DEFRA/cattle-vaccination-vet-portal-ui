@@ -31,7 +31,11 @@ async function checkAnswers(request, h, submit) {
   if (!batches) {
     return h.redirect(urls.batchDetailsUrl).code(303)
   }
-  if (draft.allCattleVaccinated !== 'yes') {
+  const partialReport = draft.allCattleVaccinated === 'no'
+  if (partialReport && !draft.selectionComplete) {
+    return h.redirect(urls.selectCattleUrl).code(303)
+  }
+  if (!partialReport && draft.allCattleVaccinated !== 'yes') {
     return h.redirect(urls.allCattleVaccinatedUrl).code(303)
   }
 
@@ -60,10 +64,17 @@ async function checkAnswers(request, h, submit) {
   }
 
   const date = parseISO(draft.vaccinationDate)
-  const cattle = buildWorkListRows(workList.cattle, request.t, date)
-  const animalIds = cattle
-    .filter((animal) => !animal.isIneligible)
-    .map((animal) => animal.id)
+  const selected = new Set(draft.selectedCattle)
+  const cattle = buildWorkListRows(workList.cattle, request.t, date).map(
+    (animal) => ({
+      ...animal,
+      vaccinated:
+        !animal.isIneligible &&
+        (!partialReport || selected.has(animal.selectionKey))
+    })
+  )
+  const vaccinated = cattle.filter((animal) => animal.vaccinated)
+  const animalIds = vaccinated.map((animal) => animal.id)
   const report = {
     vaccinationDate: draft.vaccinationDate,
     ...batches,
@@ -79,6 +90,9 @@ async function checkAnswers(request, h, submit) {
     statusCode = statusCodes.conflict
   } else if (submit) {
     try {
+      if (animalIds.some((id) => !id)) {
+        throw new Error('Missing animal ID on the reviewed work list')
+      }
       const receipt = await backendRequest(
         `${urls.workListPath}/vaccination-reports`,
         {
@@ -124,7 +138,8 @@ async function checkAnswers(request, h, submit) {
         batches.diluent &&
         formatDate(batches.diluent.expiry, 'MMMM yyyy', language),
       vaccinatedCount: animalIds.length,
-      ineligibleCount: cattle.length - animalIds.length,
+      partialReport,
+      ineligibleCount: cattle.filter((animal) => animal.isIneligible).length,
       sheets: buildWorkListSheets(cattle)
     })
     .code(statusCode)

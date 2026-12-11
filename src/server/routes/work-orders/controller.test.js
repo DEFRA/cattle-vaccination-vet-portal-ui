@@ -737,7 +737,7 @@ describe('#workListController', () => {
         .find('.app-work-list__record-table tbody .app-work-list__sex')
         .map((_, cell) => $page(cell).text())
         .get()
-    ).toEqual(['G', 'B', 'U'])
+    ).toEqual(['B', 'G', 'U'])
     expect(
       $page('.app-work-list__last-four--duplicate').first().attr('title')
     ).toBe(

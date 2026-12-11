@@ -1,0 +1,22 @@
+@use "govuk-frontend" as *;
+
+.app-cattle-table {
+  overflow-x: auto;
+
+  &:focus-visible {
+    outline: $govuk-focus-width solid govuk-functional-colour(focus);
+  }
+
+  .govuk-table__cell {
+    vertical-align: middle;
+  }
+
+  .govuk-checkboxes__item {
+    flex-wrap: nowrap;
+  }
+
+  .govuk-checkboxes__label {
+    max-width: none;
+    white-space: nowrap;
+  }
+}
