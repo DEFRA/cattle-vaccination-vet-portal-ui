@@ -11,6 +11,10 @@
     vertical-align: middle;
   }
 
+  .govuk-table__row:nth-child(5n):not(:last-child) > .govuk-table__cell {
+    border-bottom: 3px solid govuk-colour("black");
+  }
+
   .govuk-checkboxes__item {
     flex-wrap: nowrap;
   }
