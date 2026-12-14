@@ -490,6 +490,43 @@ describe('all cattle vaccinated', () => {
       expect($('[name="cattle"]')).toHaveLength(26)
     })
 
+    test('saves more than 1,000 checked animals from the enhanced checklist', async () => {
+      const cattle = Array.from({ length: 1001 }, (_, index) => ({
+        id: 'id-' + index,
+        earTag: 'UK51827340' + String(index).padStart(4, '0')
+      }))
+      backendRequest.mockResolvedValue({ cphName: 'Tarbh Farm', cattle })
+      const native = await openSelection()
+      const fullUrl = load(native.result)('form[data-select-cattle]').attr(
+        'data-all-sheets-url'
+      )
+      const page = await request({ url: fullUrl })
+      const $ = load(page.result)
+      const form = $('form[data-select-cattle]')
+      expect(form.attr('enctype')).toBe('multipart/form-data')
+      expect(form.attr('action')).toBe(fullUrl)
+      expect(form.find('section')).toHaveLength(29)
+      expect(form.find('[name="cattle"]')).toHaveLength(cattle.length)
+      const values = new FormData()
+      values.set('crumb', form.find('[name="crumb"]').val())
+      for (const animal of cattle) {
+        values.append('cattle', animal.id)
+      }
+      values.set('action', 'continue')
+      const body = new Response(values)
+      const saved = await request({
+        method: 'POST',
+        url: fullUrl,
+        headers: { 'content-type': body.headers.get('content-type') },
+        payload: Buffer.from(await body.arrayBuffer())
+      })
+      expect(saved.headers.location).toBe(checkAnswersUrl)
+      const restored = await request({ url: fullUrl })
+      expect(load(restored.result)('[name="cattle"]:checked')).toHaveLength(
+        cattle.length
+      )
+    })
+
     test('rejects invalid and out-of-range sheet URLs on both display and save', async () => {
       const page = await openSelection()
       for (const suffix of ['/page-0', '/page-two', '/page-2']) {
@@ -513,32 +550,41 @@ describe('all cattle vaccinated', () => {
       expect(saved.headers.location).toBe(checkAnswersUrl)
     })
 
-    test('restores the selection after saving for later and allows cattle to be deselected', async () => {
+    test('restores selections after autosave and save for later, including deselection', async () => {
       const page = await openSelection('?lang=cy')
       const $ = load(page.result)
       expect($('h1').text()).toBe('Dewiswch yr holl wartheg sydd wedi’u brechu')
       expect($('[name="cattle"]:disabled').val()).toBe('a01000000000002')
+      const crumb = $('[name="crumb"]').val()
       const first = 'a01000000000001'
       const last = 'a01000000000003'
-      await post(selectCattleUrl, page, [
-        ['action', 'save-for-later'],
-        ['cattle', first],
-        ['cattle', last]
-      ])
+      const save = (cattle, deselected = []) =>
+        request({
+          method: 'POST',
+          url: selectCattleUrl,
+          payload: { action: 'autosave', cattle, deselected, crumb }
+        })
+      expect((await save([first])).statusCode).toBe(204)
+      expect((await save([last])).statusCode).toBe(204)
       const both = await request({ url: selectCattleUrl })
       expect(load(both.result)('[name="cattle"]:checked')).toHaveLength(2)
-      const later = await post(selectCattleUrl, both, {
+      expect((await save([], [first])).statusCode).toBe(204)
+      const restored = await request({ url: selectCattleUrl })
+      expect(
+        load(restored.result)('[name="cattle"]:checked')
+          .map((_, box) => box.attribs.value)
+          .get()
+      ).toEqual([last])
+      const later = await post(selectCattleUrl, restored, {
         action: 'save-for-later',
         cattle: first
       })
       expect(later.headers.location).toBe(taskListUrl)
       const resumed = await request({ url: selectCattleUrl })
-      const checked = load(resumed.result)('[name="cattle"]:checked')
-      expect(checked).toHaveLength(1)
-      expect(checked.val()).toBe(first)
+      expect(load(resumed.result)('[name="cattle"]:checked').val()).toBe(first)
     })
 
-    test.each(['continue', 'save-for-later'])(
+    test.each(['autosave', 'continue', 'save-for-later'])(
       'protects %s with a crumb',
       async (action) => {
         const page = await openSelection()

@@ -71,7 +71,9 @@ in the `i18next` cookie for future requests. Other or unsupported languages fall
 
 ## Vaccination reports
 
-After entering the vaccination date and batch details, choose **Yes** if all eligible cattle were vaccinated, or **No** to select individual cattle. The selection form uses the printable work list’s row numbers and page ranges. The form shows one sheet at a time. **Continue and save** saves that sheet’s ticks and opens the next sheet at its own URL, such as `/select-vaccinated-cattle/page-2`. Earlier sheets keep their selections. The final sheet continues to **Check your answers**. **Save and continue later** saves the selection and returns to the farm’s task list.
+After entering the vaccination date and batch details, choose **Yes** if all eligible cattle were vaccinated, or **No** to select individual cattle. The selection form uses the printable work list’s row numbers and page ranges. Without JavaScript, the form shows one sheet at a time. **Continue and save** saves that sheet’s ticks and opens the next sheet at its own URL, such as `/select-vaccinated-cattle/page-2`. Earlier sheets keep their selections. The final sheet continues to **Check your answers**. **Save and continue later** saves the selection and returns to the farm’s task list.
+
+With JavaScript enabled, the form shows one sheet at a time. Vets can search by the last four digits of an ear tag, select its full number to tick the animal, or select a whole sheet. Changes are saved to the work list’s session draft as the vet goes. **Continue and save** opens **Check your answers** from any sheet. **Save and continue later** returns to the farm’s task list.
 
 The vet can submit the reviewed cattle from **Check your answers**. The diluent fields can be left blank. The portal shows confirmation when the backend returns a Salesforce visit ID. If submission fails, the checked answers and retry button remain available alongside the support details.
 

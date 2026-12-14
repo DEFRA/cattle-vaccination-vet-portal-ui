@@ -1,6 +1,15 @@
 {% extends 'layouts/page.njk' %}
 {% from "govuk/components/back-link/macro.njk" import govukBackLink %}
 {% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/input/macro.njk" import govukInput %}
+{% from "govuk/components/pagination/macro.njk" import govukPagination %}
+
+{% macro actions() %}
+  <div class="govuk-button-group">
+    {{ govukButton({ text: t("navigation.continue"), name: "action", value: "continue", attributes: { "data-continue": "" } }) }}
+    {{ govukButton({ text: t("navigation.saveForLater"), name: "action", value: "save-for-later", classes: "govuk-button--secondary" }) }}
+  </div>
+{% endmacro %}
 
 {% block beforeContent %}
   {{ govukBackLink({ text: t("pages.checkVaccinationAnswers.back"), href: backUrl }) }}
@@ -10,14 +19,59 @@
   <span class="govuk-caption-l">{{ t("pages.vaccinationDate.caption", { name: farmName, interpolation: { escapeValue: false } }) }}</span>
   <h1 class="govuk-heading-l">{{ pageTitle }}</h1>
 
-  <form method="post" enctype="multipart/form-data" action="{{ formUrl }}">
+  <form method="post" enctype="multipart/form-data" action="{{ formUrl }}" data-select-cattle data-initial-page="{{ pageNumber }}"{% if loadAllSheets %} data-all-sheets-url="{{ formUrl }}?view=all"{% endif %}>
     <input type="hidden" name="crumb" value="{{ crumb }}">
+    {% if sheets.length %}
+      <div class="govuk-grid-row" data-enhanced hidden>
+        <div class="govuk-grid-column-two-thirds">
+          <p class="govuk-body" role="status">{{ t("pages.selectCattle.count") }} <strong data-selected-count>0</strong></p>
+          <p class="govuk-hint">{{ t("pages.selectCattle.autosaveHint") }}</p>
+          <p class="govuk-error-message" role="alert" data-save-error hidden>{{ t("pages.selectCattle.saveError") }}</p>
+          {{ govukInput({
+            id: "ear-tag-search",
+            label: { text: t("pages.selectCattle.search") },
+            hint: { text: t("pages.selectCattle.searchHint") },
+            classes: "govuk-!-width-one-half",
+            inputmode: "numeric",
+            autocomplete: "off",
+            attributes: {
+              role: "combobox", "aria-autocomplete": "list", "aria-expanded": "false",
+              "aria-controls": "matching-ear-tags", maxlength: "4"
+            }
+          }) }}
+          <ul class="govuk-list app-cattle-matches" id="matching-ear-tags" role="listbox" aria-label="{{ t('pages.selectCattle.matches') }}" hidden></ul>
+          <p class="govuk-body" role="status" data-search-status data-no-matches="{{ t('pages.selectCattle.noMatches') }}"></p>
+          <hr class="govuk-section-break govuk-section-break--l govuk-section-break--visible">
+        </div>
+      </div>
+    {% endif %}
 
-    {% if sheet %}
-      <section aria-labelledby="page-{{ pageNumber }}">
-        <h2 class="govuk-heading-m" id="page-{{ pageNumber }}">{{ t("pages.checkVaccinationAnswers.cattleRange", { page: pageNumber, total: totalPages, range: sheet.range }) }}</h2>
-        <div class="app-cattle-table" role="region" aria-labelledby="page-{{ pageNumber }}" tabindex="0">
-          <table class="govuk-table" aria-labelledby="page-{{ pageNumber }}">
+    {% if sheets.length > 1 %}
+      {% set pageLinks = [] %}
+      {% for sheet in sheets %}
+        {% set ignored = pageLinks.push({ number: loop.index, href: "#page-" + loop.index, visuallyHiddenText: t("pages.selectCattle.page", { page: loop.index }) }) %}
+      {% endfor %}
+      <div data-enhanced hidden>
+        {{ govukPagination({
+          landmarkLabel: t("pages.selectCattle.pages"), items: pageLinks,
+          previous: { text: t("pages.selectCattle.previous"), href: "#page-1" },
+          next: { text: t("pages.selectCattle.next"), href: "#page-2" }
+        }) }}
+      </div>
+    {% endif %}
+
+    {% for sheet in sheets %}
+      {% set page = firstPage + loop.index0 %}
+      <section data-cattle-page aria-labelledby="page-{{ page }}">
+        <h2 class="govuk-heading-m" id="page-{{ page }}" tabindex="-1">{{ t("pages.checkVaccinationAnswers.cattleRange", { page: page, total: totalPages, range: sheet.range }) }}</h2>
+        <div data-enhanced hidden>
+          <div class="govuk-checkboxes__item">
+            <input type="checkbox" class="govuk-checkboxes__input" id="select-page-{{ page }}" data-select-page>
+            <label class="govuk-label govuk-checkboxes__label" for="select-page-{{ page }}">{{ t("pages.selectCattle.selectPage", { page: page }) }}</label>
+          </div>
+        </div>
+        <div class="app-cattle-table" role="region" aria-labelledby="page-{{ page }}" tabindex="0">
+          <table class="govuk-table" aria-labelledby="page-{{ page }}">
             <thead class="govuk-table__head">
               <tr class="govuk-table__row">
                 {% for key in ["workList.number", "selectCattle.earTag", "selectCattle.comments", "selectCattle.dob", "workList.sex", "workList.breed"] %}
@@ -31,7 +85,8 @@
                   <td class="govuk-table__cell"><strong>{{ row.number }}</strong></td>
                   <td class="govuk-table__cell">
                     <div class="govuk-checkboxes__item">
-                      <input class="govuk-checkboxes__input" type="checkbox" id="animal-{{ row.number }}" name="cattle" value="{{ row.selectionKey }}"{% if row.checked %} checked{% endif %}{% if row.isIneligible or not row.selectionKey %} disabled{% endif %}
+                      <input class="govuk-checkboxes__input" type="checkbox" id="animal-{{ row.number }}" name="cattle" value="{{ row.selectionKey }}"
+                        data-last-four="{{ row.earTagParts.lastFour }}"{% if row.checked %} checked{% endif %}{% if row.isIneligible or not row.selectionKey %} disabled{% endif %}
                         {% if row.vaccinationNote %} aria-describedby="note-{{ row.number }}"{% endif %}>
                       <label class="govuk-label govuk-checkboxes__label" for="animal-{{ row.number }}">
                         {% if row.earTag %}{{ row.earTagParts.prefix }}<span{% if row.hasDuplicateLastFour %} class="app-work-list__last-four--duplicate" title="{{ t('pages.workList.duplicateEarTag') }}"{% endif %}>{{ row.earTagParts.lastFour }}</span>{% else %}{{ t("pages.checkVaccinationAnswers.missingEarTag") }}{% endif %}
@@ -47,14 +102,12 @@
             </tbody>
           </table>
         </div>
+        {{ actions() }}
       </section>
     {% else %}
       <p class="govuk-body">{{ t("pages.selectCattle.empty") }}</p>
-    {% endif %}
-    <div class="govuk-button-group">
-      {{ govukButton({ text: t("navigation.continue"), name: "action", value: "continue" }) }}
-      {{ govukButton({ text: t("navigation.saveForLater"), name: "action", value: "save-for-later", classes: "govuk-button--secondary" }) }}
-    </div>
+      {{ actions() }}
+    {% endfor %}
   </form>
   {% include "partials/contact-us-for-help.njk" %}
 {% endblock %}

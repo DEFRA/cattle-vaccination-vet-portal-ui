@@ -74,9 +74,9 @@ export const selectCattleController = {
       return pageNotFound(request, h)
     }
 
-    const sheet = sheets[pageNumber - 1]
     const selected = new Set(draft.selectedCattle)
-    for (const row of sheet?.rows ?? []) {
+    const allSheets = request.query.view === 'all'
+    for (const row of rows) {
       row.checked = !row.isIneligible && selected.has(row.selectionKey)
     }
     // Keep the selectable rows for each printed sheet so a save only changes that sheet.
@@ -92,10 +92,13 @@ export const selectCattleController = {
     return h.view('report-vaccination/select-cattle', {
       pageTitle: request.t('pages.selectCattle.title'),
       farmName: workList.cphName || workList.cphCode || workList.name,
-      sheet,
+      sheets: allSheets ? sheets : sheets.slice(pageNumber - 1, pageNumber),
+      firstPage: allSheets ? 1 : pageNumber,
       pageNumber,
       totalPages,
-      formUrl: urls.selectCattlePageUrl(pageNumber),
+      formUrl:
+        urls.selectCattlePageUrl(pageNumber) + (allSheets ? '?view=all' : ''),
+      loadAllSheets: !allSheets && totalPages > 1,
       backUrl:
         pageNumber === 1
           ? urls.allCattleVaccinatedUrl
@@ -105,7 +108,8 @@ export const selectCattleController = {
 }
 
 export const saveCattleSelectionController = {
-  options: { payload: { multipart: true } },
+  // The enhanced form submits the checked cattle from every sheet together.
+  options: { payload: { multipart: true, maxParts: 20000 } },
   handler(request, h) {
     const urls = getVaccinationReportUrls(request)
     const draft = getVaccinationReportDraft(request)
@@ -129,20 +133,38 @@ export const saveCattleSelectionController = {
       return pageNotFound(request, h)
     }
 
-    const { cattle = [], action } = request.payload
+    const { cattle = [], deselected = [], action } = request.payload
     const checked = [].concat(cattle)
-    const selectable = new Set(selectableCattleByPage[pageNumber - 1])
+    const unchecked = [].concat(deselected)
+    const allSheets = request.query.view === 'all'
+    const selectable = new Set(
+      allSheets
+        ? selectableCattleByPage.flat()
+        : selectableCattleByPage[pageNumber - 1]
+    )
     if (
-      !['continue', 'save-for-later'].includes(action) ||
-      checked.some((key) => !selectable.has(key))
+      !['continue', 'save-for-later', 'autosave'].includes(action) ||
+      [...checked, ...unchecked].some((key) => !selectable.has(key))
     ) {
       return h.response().code(statusCodes.badRequest)
     }
 
-    const otherSelections = (draft.selectedCattle ?? []).filter(
-      (key) => !selectable.has(key)
-    )
-    const finished = action === 'continue' && pageNumber === totalPages
+    if (action === 'autosave') {
+      const selected = new Set(draft.selectedCattle)
+      for (const key of checked) selected.add(key)
+      for (const key of unchecked) selected.delete(key)
+      updateVaccinationReportDraft(request, {
+        selectedCattle: [...selected],
+        selectionComplete: false
+      })
+      return h.response().code(statusCodes.noContent)
+    }
+
+    const otherSelections = allSheets
+      ? []
+      : (draft.selectedCattle ?? []).filter((key) => !selectable.has(key))
+    const finished =
+      action === 'continue' && (allSheets || pageNumber === totalPages)
     updateVaccinationReportDraft(request, {
       selectedCattle: [...new Set([...otherSelections, ...checked])],
       selectionComplete: finished
