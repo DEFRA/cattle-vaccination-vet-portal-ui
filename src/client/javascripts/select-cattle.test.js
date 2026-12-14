@@ -145,6 +145,33 @@ describe('enhanced cattle selection', () => {
     )
   })
 
+  test('keeps the pagination above the checklist and above the action buttons in sync', () => {
+    start()
+    const navs = [...form.querySelectorAll('nav.govuk-pagination')]
+    expect(navs).toHaveLength(2)
+    const [top, bottom] = navs
+    expect(
+      bottom.nextElementSibling.classList.contains('govuk-button-group')
+    ).toBe(true)
+    expect(top.nextElementSibling.hasAttribute('data-cattle-page')).toBe(true)
+
+    bottom.querySelector('[rel="next"]').click()
+    expect(document.activeElement.id).toBe('page-2')
+    for (const nav of navs) {
+      expect(nav.hidden).toBe(false)
+      expect(nav.querySelector('[aria-current="page"]').hash).toBe('#page-2')
+      expect(nav.querySelector('[rel="prev"]').hash).toBe('#page-1')
+    }
+
+    top.querySelector('a[href="#page-6"]').click()
+    for (const nav of navs) {
+      expect(nav.querySelector('[aria-current="page"]').hash).toBe('#page-6')
+      expect(nav.querySelector('[rel="next"]').parentElement.hidden).toBe(true)
+    }
+    bottom.querySelector('[rel="prev"]').click()
+    expect(document.activeElement.id).toBe('page-5')
+  })
+
   test('finds duplicate endings, chooses the exact animal by keyboard and saves immediately', () => {
     start()
     type('0020')

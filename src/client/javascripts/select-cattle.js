@@ -1,16 +1,9 @@
 function initPagination(form, pages, browser) {
-  const nav = form.querySelector('.govuk-pagination')
-  const links = [...(nav?.querySelectorAll('li a') ?? [])]
+  const navigations = form.querySelectorAll('.govuk-pagination')
   const heading = (page) => page.querySelector('h2')
 
-  function displayPage(page) {
-    for (const section of pages) {
-      section.hidden = section !== page
-    }
-    if (!nav) {
-      return
-    }
-    const current = pages.indexOf(page)
+  function updateNavigation(nav, current) {
+    const links = nav.querySelectorAll('li a')
     nav
       .querySelectorAll('.govuk-pagination__item--ellipsis')
       .forEach((item) => item.remove())
@@ -52,6 +45,16 @@ function initPagination(form, pages, browser) {
     }
   }
 
+  function displayPage(page) {
+    for (const section of pages) {
+      section.hidden = section !== page
+    }
+    const current = pages.indexOf(page)
+    for (const nav of navigations) {
+      updateNavigation(nav, current)
+    }
+  }
+
   function pageFromHash() {
     return (
       pages.find((page) => '#' + heading(page).id === browser.location.hash) ??
@@ -68,8 +71,8 @@ function initPagination(form, pages, browser) {
     displayPage(page)
   }
 
-  nav?.addEventListener('click', (event) => {
-    const link = event.target.closest('a')
+  form.addEventListener('click', (event) => {
+    const link = event.target.closest('.govuk-pagination a')
     if (
       !link ||
       event.ctrlKey ||

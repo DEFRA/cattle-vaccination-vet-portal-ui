@@ -4,13 +4,6 @@
 {% from "govuk/components/input/macro.njk" import govukInput %}
 {% from "govuk/components/pagination/macro.njk" import govukPagination %}
 
-{% macro actions() %}
-  <div class="govuk-button-group">
-    {{ govukButton({ text: t("navigation.continue"), name: "action", value: "continue", attributes: { "data-continue": "" } }) }}
-    {{ govukButton({ text: t("navigation.saveForLater"), name: "action", value: "save-for-later", classes: "govuk-button--secondary" }) }}
-  </div>
-{% endmacro %}
-
 {% block beforeContent %}
   {{ govukBackLink({ text: t("pages.checkVaccinationAnswers.back"), href: backUrl }) }}
 {% endblock %}
@@ -51,13 +44,13 @@
       {% for sheet in sheets %}
         {% set ignored = pageLinks.push({ number: loop.index, href: "#page-" + loop.index, visuallyHiddenText: t("pages.selectCattle.page", { page: loop.index }) }) %}
       {% endfor %}
-      <div data-enhanced hidden>
-        {{ govukPagination({
-          landmarkLabel: t("pages.selectCattle.pages"), items: pageLinks,
-          previous: { text: t("pages.selectCattle.previous"), href: "#page-1" },
-          next: { text: t("pages.selectCattle.next"), href: "#page-2" }
-        }) }}
-      </div>
+      {% set pagination = govukPagination({
+        landmarkLabel: t("pages.selectCattle.pages"), items: pageLinks,
+        previous: { text: t("pages.selectCattle.previous"), href: "#page-1" },
+        next: { text: t("pages.selectCattle.next"), href: "#page-2" },
+        attributes: { "data-enhanced": "", hidden: true }
+      }) %}
+      {{ pagination }}
     {% endif %}
 
     {% for sheet in sheets %}
@@ -102,12 +95,16 @@
             </tbody>
           </table>
         </div>
-        {{ actions() }}
       </section>
     {% else %}
       <p class="govuk-body">{{ t("pages.selectCattle.empty") }}</p>
-      {{ actions() }}
     {% endfor %}
+
+    {{ pagination }}
+    <div class="govuk-button-group">
+      {{ govukButton({ text: t("navigation.continue"), name: "action", value: "continue", attributes: { "data-continue": "" } }) }}
+      {{ govukButton({ text: t("navigation.saveForLater"), name: "action", value: "save-for-later", classes: "govuk-button--secondary" }) }}
+    </div>
   </form>
   {% include "partials/contact-us-for-help.njk" %}
 {% endblock %}
