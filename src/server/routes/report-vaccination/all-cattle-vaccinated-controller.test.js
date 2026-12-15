@@ -391,6 +391,7 @@ describe('all cattle vaccinated', () => {
         'Page 1 of 3 - cattle range 0000–0029'
       )
       expect(firstForm.find('[name="cattle"]')).toHaveLength(30)
+      expect(firstForm.find('[role="status"] dd').text()).toBe('0 of 66')
       expect(firstForm.find('[name="cattle"]').last().val()).toBe('id-29')
       expect(
         firstForm.find('.app-work-list__last-four--duplicate').text()
@@ -555,6 +556,7 @@ describe('all cattle vaccinated', () => {
       const $ = load(page.result)
       expect($('h1').text()).toBe('Dewiswch yr holl wartheg sydd wedi’u brechu')
       expect($('[name="cattle"]:disabled').val()).toBe('a01000000000002')
+      expect($('[role="status"] dd').text()).toBe('0 o 2')
       const crumb = $('[name="crumb"]').val()
       const first = 'a01000000000001'
       const last = 'a01000000000003'

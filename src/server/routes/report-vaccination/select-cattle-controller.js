@@ -80,18 +80,20 @@ export const selectCattleController = {
       row.checked = !row.isIneligible && selected.has(row.selectionKey)
     }
     // Keep the selectable rows for each printed sheet so a save only changes that sheet.
+    const selectableCattleByPage = sheets.map(({ rows }) =>
+      rows
+        .filter((row) => !row.isIneligible && row.selectionKey)
+        .map((row) => row.selectionKey)
+    )
     updateVaccinationReportDraft(request, {
-      selectableCattleByPage: sheets.map(({ rows }) =>
-        rows
-          .filter((row) => !row.isIneligible && row.selectionKey)
-          .map((row) => row.selectionKey)
-      ),
+      selectableCattleByPage,
       selectionDate: draft.vaccinationDate
     })
 
     return h.view('report-vaccination/select-cattle', {
       pageTitle: request.t('pages.selectCattle.title'),
       farmName: workList.cphName || workList.cphCode || workList.name,
+      selectableCount: selectableCattleByPage.flat().length,
       sheets: allSheets ? sheets : sheets.slice(pageNumber - 1, pageNumber),
       firstPage: allSheets ? 1 : pageNumber,
       pageNumber,

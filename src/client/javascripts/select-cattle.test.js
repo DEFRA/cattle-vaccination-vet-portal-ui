@@ -35,6 +35,7 @@ const html = env.renderString(view, {
   firstPage: 1,
   pageNumber: 1,
   totalPages: sheets.length,
+  selectableCount: 5,
   formUrl: '/select?view=all'
 })
 const formHtml = load(html)('[data-select-cattle]').toString()
@@ -188,8 +189,8 @@ describe('enhanced cattle selection', () => {
     expect(document.activeElement.id).toBe('animal-2')
     expect(document.activeElement.checked).toBe(true)
     expect(document.querySelector('.app-cattle-row--found')).toBeTruthy()
-    expect(document.querySelector('[data-selected-count]').textContent).toBe(
-      '1'
+    expect(document.querySelector('[role="status"] dd').textContent).toBe(
+      '1 of 5'
     )
     expect(JSON.parse(fetch.mock.lastCall[1].body)).toEqual({
       action: 'autosave',

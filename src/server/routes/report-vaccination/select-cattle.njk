@@ -16,23 +16,30 @@
     <input type="hidden" name="crumb" value="{{ crumb }}">
     {% if sheets.length %}
       <div class="govuk-grid-row" data-enhanced hidden>
-        <div class="govuk-grid-column-two-thirds">
-          <p class="govuk-body" role="status">{{ t("pages.selectCattle.count") }} <strong data-selected-count>0</strong></p>
-          <p class="govuk-hint">{{ t("pages.selectCattle.autosaveHint") }}</p>
+        <div class="govuk-grid-column-two-thirds app-cattle-selection-summary">
+          <div role="status" aria-live="polite" aria-atomic="true">
+            <dl class="govuk-body app-cattle-tally">
+              <dt>{{ t("pages.selectCattle.count") }}</dt>
+              <dd><span data-selected-count>0</span> {{ t("pages.selectCattle.ofTotal", { total: selectableCount }) }}</dd>
+            </dl>
+          </div>
+          <p class="govuk-body govuk-!-margin-bottom-7">{{ t("pages.selectCattle.autosaveHint") }}</p>
           <p class="govuk-error-message" role="alert" data-save-error hidden>{{ t("pages.selectCattle.saveError") }}</p>
-          {{ govukInput({
-            id: "ear-tag-search",
-            label: { text: t("pages.selectCattle.search") },
-            hint: { text: t("pages.selectCattle.searchHint") },
-            classes: "govuk-!-width-one-half",
-            inputmode: "numeric",
-            autocomplete: "off",
-            attributes: {
-              role: "combobox", "aria-autocomplete": "list", "aria-expanded": "false",
-              "aria-controls": "matching-ear-tags", maxlength: "4"
-            }
-          }) }}
-          <ul class="govuk-list app-cattle-matches" id="matching-ear-tags" role="listbox" aria-label="{{ t('pages.selectCattle.matches') }}" hidden></ul>
+          <div class="app-cattle-search">
+            {{ govukInput({
+              id: "ear-tag-search",
+              label: { text: t("pages.selectCattle.search"), classes: "govuk-label--m" },
+              hint: { text: t("pages.selectCattle.searchHint") },
+              formGroup: { classes: "govuk-!-margin-bottom-0" },
+              inputmode: "numeric",
+              autocomplete: "off",
+              attributes: {
+                role: "combobox", "aria-autocomplete": "list", "aria-expanded": "false",
+                "aria-controls": "matching-ear-tags", maxlength: "4"
+              }
+            }) }}
+            <ul class="govuk-list app-cattle-matches" id="matching-ear-tags" role="listbox" aria-label="{{ t('pages.selectCattle.matches') }}" hidden></ul>
+          </div>
           <p class="govuk-body" role="status" data-search-status data-no-matches="{{ t('pages.selectCattle.noMatches') }}"></p>
           <hr class="govuk-section-break govuk-section-break--l govuk-section-break--visible">
         </div>
