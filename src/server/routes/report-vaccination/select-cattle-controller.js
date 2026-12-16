@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import { parseISO } from 'date-fns'
 
 import { statusCodes } from '#/server/common/constants/status-codes.js'
@@ -6,6 +7,7 @@ import {
   buildWorkListRows,
   buildWorkListSheets
 } from '../work-orders/work-list.js'
+import { readCattleSelection } from './cattle-selection-submission.js'
 import { getCompletedBatchDetails } from './vaccine-batch-details-controller.js'
 import {
   getVaccinationReportDraft,
@@ -43,6 +45,36 @@ function pageNotFound(request, h) {
     .code(statusCodes.notFound)
 }
 
+function buildPagination(page, totalPages, pageUrl, t) {
+  if (totalPages < 2) return null
+
+  const items = []
+  const visible = [...new Set([1, page - 1, page, page + 1, totalPages])]
+    .filter((number) => number >= 1 && number <= totalPages)
+    .sort((left, right) => left - right)
+  for (const [index, number] of visible.entries()) {
+    if (number - visible[index - 1] > 1) items.push({ ellipsis: true })
+    items.push({
+      number,
+      href: pageUrl(number),
+      current: number === page,
+      visuallyHiddenText: t('pages.selectCattle.page', { page: number })
+    })
+  }
+  return {
+    landmarkLabel: t('pages.selectCattle.pages'),
+    items,
+    previous: page > 1 && {
+      href: pageUrl(page - 1),
+      text: t('pages.selectCattle.previous')
+    },
+    next: page < totalPages && {
+      href: pageUrl(page + 1),
+      text: t('pages.selectCattle.next')
+    }
+  }
+}
+
 export const selectCattleController = {
   async handler(request, h) {
     const urls = getVaccinationReportUrls(request)
@@ -75,32 +107,42 @@ export const selectCattleController = {
     }
 
     const selected = new Set(draft.selectedCattle)
-    const allSheets = request.query.view === 'all'
     for (const row of rows) {
       row.checked = !row.isIneligible && selected.has(row.selectionKey)
     }
-    // Keep the selectable rows for each printed sheet so a save only changes that sheet.
+    // Keep row positions for ear-tag search, including rows that cannot be selected.
     const selectableCattleByPage = sheets.map(({ rows }) =>
-      rows
-        .filter((row) => !row.isIneligible && row.selectionKey)
-        .map((row) => row.selectionKey)
+      rows.map((row) => (!row.isIneligible && row.selectionKey) || null)
     )
-    updateVaccinationReportDraft(request, {
-      selectableCattleByPage,
-      selectionDate: draft.vaccinationDate
-    })
+    if (
+      draft.selectionDate !== draft.vaccinationDate ||
+      !isDeepStrictEqual(draft.selectableCattleByPage, selectableCattleByPage)
+    ) {
+      updateVaccinationReportDraft(request, {
+        selectableCattleByPage,
+        selectionDate: draft.vaccinationDate
+      })
+    }
 
     return h.view('report-vaccination/select-cattle', {
       pageTitle: request.t('pages.selectCattle.title'),
       farmName: workList.cphName || workList.cphCode || workList.name,
-      selectableCount: selectableCattleByPage.flat().length,
-      sheets: allSheets ? sheets : sheets.slice(pageNumber - 1, pageNumber),
-      firstPage: allSheets ? 1 : pageNumber,
+      selectableCount: selectableCattleByPage.flat().filter(Boolean).length,
+      selectedCount: rows.filter((row) => row.checked).length,
+      earTags: rows.map((row) => ({
+        label: row.earTagParts.prefix + row.earTagParts.lastFour,
+        key: (!row.isIneligible && row.selectionKey) || ''
+      })),
+      sheet: sheets[pageNumber - 1],
+      pagination: buildPagination(
+        pageNumber,
+        totalPages,
+        urls.selectCattlePageUrl,
+        request.t
+      ),
       pageNumber,
       totalPages,
-      formUrl:
-        urls.selectCattlePageUrl(pageNumber) + (allSheets ? '?view=all' : ''),
-      loadAllSheets: !allSheets && totalPages > 1,
+      formUrl: urls.selectCattlePageUrl(pageNumber),
       backUrl:
         pageNumber === 1
           ? urls.allCattleVaccinatedUrl
@@ -110,7 +152,7 @@ export const selectCattleController = {
 }
 
 export const saveCattleSelectionController = {
-  // The enhanced form submits the checked cattle from every sheet together.
+  // Older open forms can still submit all sheets together.
   options: { payload: { multipart: true, maxParts: 20000 } },
   handler(request, h) {
     const urls = getVaccinationReportUrls(request)
@@ -135,51 +177,17 @@ export const saveCattleSelectionController = {
       return pageNotFound(request, h)
     }
 
-    const { cattle = [], deselected = [], action } = request.payload
-    const checked = [].concat(cattle)
-    const unchecked = [].concat(deselected)
-    const allSheets = request.query.view === 'all'
-    const selectable = new Set(
-      allSheets
-        ? selectableCattleByPage.flat()
-        : selectableCattleByPage[pageNumber - 1]
-    )
-    if (
-      !['continue', 'save-for-later', 'autosave'].includes(action) ||
-      [...checked, ...unchecked].some((key) => !selectable.has(key))
-    ) {
-      return h.response().code(statusCodes.badRequest)
-    }
-
-    if (action === 'autosave') {
-      const selected = new Set(draft.selectedCattle)
-      for (const key of checked) selected.add(key)
-      for (const key of unchecked) selected.delete(key)
-      updateVaccinationReportDraft(request, {
-        selectedCattle: [...selected],
-        selectionComplete: false
-      })
-      return h.response().code(statusCodes.noContent)
-    }
-
-    const otherSelections = allSheets
-      ? []
-      : (draft.selectedCattle ?? []).filter((key) => !selectable.has(key))
-    const finished =
-      action === 'continue' && (allSheets || pageNumber === totalPages)
-    updateVaccinationReportDraft(request, {
-      selectedCattle: [...new Set([...otherSelections, ...checked])],
-      selectionComplete: finished
+    const submission = readCattleSelection(request.payload, {
+      draft,
+      pageNumber,
+      allSheets: request.query.view === 'all',
+      urls
     })
-    if (action === 'save-for-later') {
-      return h.redirect(urls.taskListUrl).code(303)
-    }
-    return h
-      .redirect(
-        finished
-          ? urls.checkAnswersUrl
-          : urls.selectCattlePageUrl(pageNumber + 1)
-      )
-      .code(303)
+    if (!submission) return h.response().code(statusCodes.badRequest)
+
+    updateVaccinationReportDraft(request, submission.changes)
+    return submission.nextUrl
+      ? h.redirect(submission.nextUrl).code(303)
+      : h.response().code(statusCodes.noContent)
   }
 }

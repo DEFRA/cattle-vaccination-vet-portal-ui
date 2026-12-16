@@ -187,6 +187,7 @@
       "matches": "Tagiau clust sy’n cyfateb",
       "count": "Anifeiliaid a ddewiswyd",
       "ofTotal": "o {{total}}",
+      "saveBeforePaging": "Defnyddiwch Parhau a chadw i gadw eich newidiadau cyn symud ymlaen.",
       "autosaveHint": "Mae’r gwartheg a ddewiswch yn cael eu cadw’n awtomatig wrth i chi fynd ymlaen.",
       "saveError": "Nid oedd modd cadw eich newidiadau diweddaraf yn awtomatig. Defnyddiwch fotwm cadw i gadw eich dewis.",
       "pages": "Tudalennau’r rhestr wartheg",

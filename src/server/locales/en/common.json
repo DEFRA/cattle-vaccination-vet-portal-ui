@@ -187,6 +187,7 @@
       "matches": "Matching ear tags",
       "count": "Selected animals",
       "ofTotal": "of {{total}}",
+      "saveBeforePaging": "Use Continue and save to save your changes before moving on.",
       "autosaveHint": "Selected cattle are saved automatically as you progress.",
       "saveError": "Your latest changes could not be saved automatically. Use a save button to save your selection.",
       "pages": "Cattle list pages",

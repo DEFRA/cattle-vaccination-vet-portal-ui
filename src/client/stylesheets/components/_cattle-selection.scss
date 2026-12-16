@@ -85,3 +85,21 @@
 [data-select-cattle] [hidden] {
   display: none;
 }
+
+.app-cattle-unsaved-hint {
+  display: none;
+}
+
+// Without autosave, a page link would discard unsaved ticks.
+[data-select-cattle]:not([data-autosave]):has(
+  input[name="cattle"]:checked:not([checked]),
+  input[name="cattle"][checked]:not(:checked)
+) {
+  .govuk-pagination {
+    display: none;
+  }
+
+  .app-cattle-unsaved-hint {
+    display: block;
+  }
+}

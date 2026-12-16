@@ -1,355 +1,203 @@
-function initPagination(form, pages, browser) {
-  const navigations = form.querySelectorAll('.govuk-pagination')
-  const heading = (page) => page.querySelector('h2')
-
-  function updateNavigation(nav, current) {
-    const links = nav.querySelectorAll('li a')
-    nav
-      .querySelectorAll('.govuk-pagination__item--ellipsis')
-      .forEach((item) => item.remove())
-    let gap = false
-    for (const [index, link] of links.entries()) {
-      const item = link.parentElement
-      item.hidden =
-        index !== 0 &&
-        index !== pages.length - 1 &&
-        Math.abs(index - current) > 1
-      item.classList.toggle(
-        'govuk-pagination__item--current',
-        index === current
-      )
-      if (index === current) {
-        link.setAttribute('aria-current', 'page')
-      } else {
-        link.removeAttribute('aria-current')
-      }
-      if (item.hidden && !gap) {
-        const ellipsis = form.ownerDocument.createElement('li')
-        ellipsis.className =
-          'govuk-pagination__item govuk-pagination__item--ellipsis'
-        ellipsis.setAttribute('aria-hidden', 'true')
-        ellipsis.textContent = '⋯'
-        item.before(ellipsis)
-      }
-      gap = item.hidden
-    }
-    for (const [rel, index] of [
-      ['prev', current - 1],
-      ['next', current + 1]
-    ]) {
-      const link = nav.querySelector(`[rel="${rel}"]`)
-      link.parentElement.hidden = !pages[index]
-      if (pages[index]) {
-        link.hash = heading(pages[index]).id
-      }
-    }
-  }
-
-  function displayPage(page) {
-    for (const section of pages) {
-      section.hidden = section !== page
-    }
-    const current = pages.indexOf(page)
-    for (const nav of navigations) {
-      updateNavigation(nav, current)
-    }
-  }
-
-  function pageFromHash() {
-    return (
-      pages.find((page) => '#' + heading(page).id === browser.location.hash) ??
-      pages[Number(form.dataset.initialPage) - 1] ??
-      pages[0]
-    )
-  }
-
-  function openPage(page) {
-    const hash = '#' + heading(page).id
-    if (browser.location.hash !== hash) {
-      browser.history.pushState(null, '', hash)
-    }
-    displayPage(page)
-  }
-
-  form.addEventListener('click', (event) => {
-    const link = event.target.closest('.govuk-pagination a')
-    if (
-      !link ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.shiftKey ||
-      event.altKey
-    ) {
-      return
-    }
-    event.preventDefault()
-    const page = pages.find(
-      (section) => '#' + heading(section).id === link.hash
-    )
-    openPage(page)
-    heading(page).focus()
-  })
-  browser.addEventListener('hashchange', () => {
-    const page = pageFromHash()
-    displayPage(page)
-    heading(page).focus()
-  })
-  displayPage(pageFromHash())
-  return openPage
+function focusAnimal(box) {
+  const row = box.closest('tr')
+  const target = box.disabled ? row : box
+  row.classList.add('app-cattle-row--found')
+  target.focus()
+  target.addEventListener(
+    'blur',
+    () => row.classList.remove('app-cattle-row--found'),
+    { once: true }
+  )
 }
 
-function initEarTagSearch(form, boxes, openPage) {
-  const input = form.querySelector('#ear-tag-search')
+function initEarTagSearch(form) {
+  const search = form.querySelector('#ear-tag-search')
   const list = form.querySelector('#matching-ear-tags')
   const status = form.querySelector('[data-search-status]')
-  let matches = []
-  let activeIndex = -1
+  const tags = JSON.parse(form.querySelector('[data-ear-tags]').dataset.earTags)
+  let active = -1
 
   function close() {
+    active = -1
     list.hidden = true
-    input.setAttribute('aria-expanded', 'false')
-    input.removeAttribute('aria-activedescendant')
+    search.setAttribute('aria-expanded', 'false')
+    search.removeAttribute('aria-activedescendant')
     status.textContent = ''
-    activeIndex = -1
   }
 
-  function search() {
+  function showMatches() {
     close()
-    const query = input.value.trim()
-    matches =
-      query && /^\d{1,4}$/.test(query)
-        ? boxes.filter((box) => box.dataset.lastFour.startsWith(query))
-        : []
-    const options = matches.map((box, index) => {
-      const option = form.ownerDocument.createElement('li')
-      option.id = 'match-' + box.id
-      option.setAttribute('role', 'option')
-      option.setAttribute('aria-selected', 'false')
-      option.dataset.index = index
-      option.textContent = box.labels[0].textContent.trim()
-      return option
-    })
-    list.replaceChildren(...options)
-    if (matches.length) {
-      list.hidden = false
-      input.setAttribute('aria-expanded', 'true')
-    } else if (query) {
-      status.textContent = status.dataset.noMatches
+    list.replaceChildren()
+    const query = search.value.trim()
+    if (/^\d{1,4}$/.test(query)) {
+      tags.forEach((tag, index) => {
+        if (!tag.label.slice(-4).startsWith(query)) return
+        const option = form.ownerDocument.createElement('li')
+        option.id = 'match-animal-' + (index + 1)
+        option.setAttribute('role', 'option')
+        option.setAttribute('aria-selected', 'false')
+        option.dataset.row = index + 1
+        option.textContent = tag.label
+        list.append(option)
+      })
     }
+    list.hidden = !list.children.length
+    search.setAttribute('aria-expanded', String(!list.hidden))
+    if (query && list.hidden) status.textContent = status.dataset.noMatches
   }
 
-  function choose(index) {
-    const box = matches[index]
+  function choose(option) {
+    if (!option) return
     close()
-    input.value = ''
-    openPage(box.closest('[data-cattle-page]'))
-    if (!box.checked && !box.disabled) {
-      box.click()
+    search.value = ''
+    const row = option.dataset.row
+    const box = form.querySelector('#animal-' + row)
+    if (box) {
+      if (!box.checked && !box.disabled) box.click()
+      focusAnimal(box)
+    } else {
+      form.elements.pickKey.value = tags[Number(row) - 1].key
+      form.elements.pick.value = row
+      form.requestSubmit(form.elements.pick)
     }
-    const row = box.closest('tr')
-    row.classList.add('app-cattle-row--found')
-    const target = box.disabled ? row : box
-    if (box.disabled) {
-      row.tabIndex = -1
-    }
-    target.focus()
-    target.addEventListener(
-      'blur',
-      () => row.classList.remove('app-cattle-row--found'),
-      { once: true }
-    )
   }
 
-  input.addEventListener('input', search)
-  input.addEventListener('blur', close)
-  input.addEventListener('keydown', (event) => {
+  search.addEventListener('input', showMatches)
+  search.addEventListener('blur', close)
+  search.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') {
       event.preventDefault()
-      if (!list.hidden && activeIndex !== -1) {
-        choose(activeIndex)
-      }
+      if (!list.hidden) choose(list.children[active])
     } else if (event.key === 'Escape') {
       close()
     } else if (['ArrowDown', 'ArrowUp'].includes(event.key)) {
       event.preventDefault()
-      if (list.hidden) {
-        search()
-      }
-      if (!matches.length) {
-        return
-      }
-      const previous = list.children[activeIndex]
-      previous?.setAttribute('aria-selected', 'false')
-      activeIndex =
+      if (list.hidden) showMatches()
+      if (list.hidden) return
+      list.children[active]?.setAttribute('aria-selected', 'false')
+      const last = list.children.length - 1
+      active =
         event.key === 'ArrowDown'
-          ? Math.min(activeIndex + 1, matches.length - 1)
-          : activeIndex <= 0
-            ? matches.length - 1
-            : activeIndex - 1
-      const option = list.children[activeIndex]
+          ? Math.min(active + 1, last)
+          : active <= 0
+            ? last
+            : active - 1
+      const option = list.children[active]
       option.setAttribute('aria-selected', 'true')
-      input.setAttribute('aria-activedescendant', option.id)
+      search.setAttribute('aria-activedescendant', option.id)
       option.scrollIntoView({ block: 'nearest' })
     }
   })
   list.addEventListener('mousedown', (event) => event.preventDefault())
-  list.addEventListener('click', (event) => {
-    const option = event.target.closest('[role="option"]')
-    if (option) {
-      choose(Number(option.dataset.index))
-    }
-  })
+  list.addEventListener('click', (event) =>
+    choose(event.target.closest('[role="option"]'))
+  )
 }
 
-function initAutosave(form, browser) {
+export function initCattleSelection(document, browser) {
+  const form = document.querySelector('[data-select-cattle]')
+  const selectPage = form?.querySelector('[data-select-page]')
+  if (!selectPage) return
+  const boxes = [...form.querySelectorAll('[name="cattle"]:not(:disabled)')]
+  const count = form.querySelector('[data-selected-count]')
   const error = form.querySelector('[data-save-error]')
+  const offPageCount =
+    Number(count.textContent) - boxes.filter((box) => box.defaultChecked).length
   const changes = new Map()
   let pending
-  let dirty = false
 
-  async function saveChanges() {
-    do {
-      dirty = false
+  async function flushChanges() {
+    while (changes.size) {
       const batch = new Map(changes)
       const cattle = []
       const deselected = []
       for (const [key, checked] of batch) {
-        if (checked) {
-          cattle.push(key)
-        } else {
-          deselected.push(key)
-        }
+        if (checked) cattle.push(key)
+        else deselected.push(key)
       }
-      const body = JSON.stringify({
-        action: 'autosave',
-        crumb: form.elements.crumb.value,
-        cattle,
-        deselected
-      })
       try {
         const response = await browser.fetch(form.getAttribute('action'), {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body,
-          keepalive: new Blob([body]).size < 65536
+          body: JSON.stringify({
+            action: 'autosave',
+            crumb: form.elements.crumb.value,
+            cattle,
+            deselected
+          }),
+          keepalive: true
         })
         error.hidden = response.status === 204
-        if (error.hidden) {
-          for (const [key, checked] of batch) {
-            if (changes.get(key) === checked) {
-              changes.delete(key)
-            }
-          }
-        }
       } catch {
         error.hidden = false
       }
-    } while (dirty && changes.size)
-    pending = undefined
+      if (!error.hidden) return false
+      for (const [key, checked] of batch) {
+        if (changes.get(key) === checked) changes.delete(key)
+      }
+    }
+    return true
   }
 
-  form.addEventListener('submit', async (event) => {
-    if (pending) {
-      event.preventDefault()
-      const button = event.submitter
-      await pending
-      form.requestSubmit(button)
-    }
-  })
+  function save() {
+    pending ??= flushChanges().finally(() => {
+      pending = undefined
+    })
+    return pending
+  }
 
-  return (boxes) => {
-    for (const box of boxes) {
+  function updateTally() {
+    const checked = boxes.filter((box) => box.checked).length
+    count.textContent = offPageCount + checked
+    selectPage.checked = checked > 0 && checked === boxes.length
+    selectPage.indeterminate = checked > 0 && checked < boxes.length
+  }
+
+  form.addEventListener('change', ({ target }) => {
+    if (target !== selectPage && target.name !== 'cattle') return
+    for (const box of target === selectPage ? boxes : [target]) {
+      if (target === selectPage) box.checked = selectPage.checked
       changes.set(box.value, box.checked)
     }
-    dirty = true
-    pending ??= saveChanges()
-  }
-}
-
-export async function initCattleSelection(document, browser) {
-  let form = document.querySelector('[data-select-cattle]')
-  if (form?.dataset.allSheetsUrl) {
-    // The native sheet stays usable while the enhanced checklist is loading.
-    let inUse = false
-    const keepNativeForm = () => {
-      inUse = true
-    }
-    form.addEventListener('focusin', keepNativeForm)
-    form.addEventListener('change', keepNativeForm)
-    form.addEventListener('submit', keepNativeForm)
-    let fullForm
-    try {
-      const response = await browser.fetch(form.dataset.allSheetsUrl)
-      if (!response.ok || response.redirected) return
-      const html = new browser.DOMParser().parseFromString(
-        await response.text(),
-        'text/html'
-      )
-      fullForm = html.querySelector('form[data-select-cattle]')
-    } catch {
-      return
-    } finally {
-      form.removeEventListener('focusin', keepNativeForm)
-      form.removeEventListener('change', keepNativeForm)
-      form.removeEventListener('submit', keepNativeForm)
-    }
+    updateTally()
+    save()
+  })
+  document.addEventListener('click', async (event) => {
+    const link = event.target.closest?.('a[href]')
     if (
-      inUse ||
-      form.contains(document.activeElement) ||
-      !fullForm ||
-      fullForm.hasAttribute('data-all-sheets-url')
+      !link ||
+      !changes.size ||
+      event.defaultPrevented ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      event.altKey ||
+      link.target === '_blank'
     ) {
       return
     }
-    const enhanced = document.importNode(fullForm, true)
-    form.replaceWith(enhanced)
-    form = enhanced
-  }
-  const pages = [...(form?.querySelectorAll('[data-cattle-page]') ?? [])]
-  if (!pages.length) {
-    return
-  }
+    event.preventDefault()
+    if (await save()) browser.location.assign(link.href)
+  })
+  form.addEventListener('submit', async (event) => {
+    if (!pending) return
+    event.preventDefault()
+    await pending
+    form.requestSubmit(event.submitter)
+  })
+  browser.addEventListener('pageshow', (event) => {
+    if (event.persisted && !changes.size) browser.location.reload()
+  })
 
-  const boxes = [...form.querySelectorAll('[name="cattle"]')]
-  const openPage = initPagination(form, pages, browser)
-  const save = initAutosave(form, browser)
-  const count = form.querySelector('[data-selected-count]')
-
-  function updateCount() {
-    count.textContent = boxes.filter(
-      (box) => box.checked && !box.disabled
-    ).length
-  }
-  updateCount()
-
-  for (const page of pages) {
-    const selectPage = page.querySelector('[data-select-page]')
-    const eligible = [
-      ...page.querySelectorAll('[name="cattle"]:not(:disabled)')
-    ]
-    selectPage.disabled = !eligible.length
-
-    function updatePage() {
-      const checked = eligible.filter((box) => box.checked).length
-      selectPage.checked = checked > 0 && checked === eligible.length
-      selectPage.indeterminate = checked > 0 && checked < eligible.length
-    }
-
-    updatePage()
-    page.addEventListener('change', (event) => {
-      if (event.target === selectPage) {
-        for (const box of eligible) {
-          box.checked = selectPage.checked
-        }
-      }
-      updatePage()
-      updateCount()
-      save(event.target === selectPage ? eligible : [event.target])
-    })
-  }
-
-  initEarTagSearch(form, boxes, openPage)
+  initEarTagSearch(form)
+  selectPage.disabled = !boxes.length
+  updateTally()
+  form.querySelector('[data-continue]').value = 'review'
   for (const control of form.querySelectorAll('[data-enhanced]')) {
     control.hidden = false
   }
+  form.dataset.autosave = ''
+  const target = document.getElementById(browser.location.hash.slice(1))
+  const box = target?.closest('tr')?.querySelector('[name="cattle"]')
+  if (box) focusAnimal(box)
 }

@@ -484,30 +484,48 @@ describe('all cattle vaccinated', () => {
       }))
       backendRequest.mockResolvedValue({ cphName: 'Tarbh Farm', cattle })
       const first = await openSelection()
-      expect(load(first.result)('[name="cattle"]')).toHaveLength(30)
+      const $first = load(first.result)
+      expect($first('[name="cattle"]')).toHaveLength(30)
+      const links = (nav) =>
+        nav
+          .find('li')
+          .map((_, item) => $first(item).text().trim())
+          .get()
+      const [top, bottom] = $first('nav.govuk-pagination').toArray()
+      for (const nav of [top, bottom]) {
+        expect(links($first(nav))).toEqual(['1', '2', '⋯', '29'])
+        expect($first(nav).find('[aria-current="page"]').attr('href')).toBe(
+          selectCattleUrl
+        )
+        expect($first(nav).find('[rel="prev"]')).toHaveLength(0)
+        expect($first(nav).find('[rel="next"]').attr('href')).toBe(
+          selectCattleUrl + '/page-2'
+        )
+      }
+      const middle = load(
+        (await request({ url: selectCattleUrl + '/page-7?lang=cy' })).result
+      )
+      const nav = middle('form nav').first()
+      expect(links(nav)).toEqual(['1', '⋯', '6', '7', '8', '⋯', '29'])
+      expect(nav.find('[aria-current="page"]').attr('aria-label')).toBe(
+        'Tudalen 7'
+      )
       const last = await request({ url: selectCattleUrl + '/page-29' })
       const $ = load(last.result)
-      expect($('form h2').text()).toBe('Page 29 of 29 - cattle range 0975–1000')
+      expect($('form h2').text()).toContain('0975–1000')
+      expect($('form nav [rel="next"]')).toHaveLength(0)
       expect($('[name="cattle"]')).toHaveLength(26)
     })
 
-    test('saves more than 1,000 checked animals from the enhanced checklist', async () => {
+    test('accepts a save from an older all-sheets form', async () => {
       const cattle = Array.from({ length: 1001 }, (_, index) => ({
         id: 'id-' + index,
         earTag: 'UK51827340' + String(index).padStart(4, '0')
       }))
       backendRequest.mockResolvedValue({ cphName: 'Tarbh Farm', cattle })
-      const native = await openSelection()
-      const fullUrl = load(native.result)('form[data-select-cattle]').attr(
-        'data-all-sheets-url'
-      )
-      const page = await request({ url: fullUrl })
-      const $ = load(page.result)
-      const form = $('form[data-select-cattle]')
-      expect(form.attr('enctype')).toBe('multipart/form-data')
-      expect(form.attr('action')).toBe(fullUrl)
-      expect(form.find('section')).toHaveLength(29)
-      expect(form.find('[name="cattle"]')).toHaveLength(cattle.length)
+      const page = await openSelection()
+      const form = load(page.result)('form[data-select-cattle]')
+      const fullUrl = selectCattleUrl + '?view=all'
       const values = new FormData()
       values.set('crumb', form.find('[name="crumb"]').val())
       for (const animal of cattle) {
@@ -523,9 +541,69 @@ describe('all cattle vaccinated', () => {
       })
       expect(saved.headers.location).toBe(checkAnswersUrl)
       const restored = await request({ url: fullUrl })
-      expect(load(restored.result)('[name="cattle"]:checked')).toHaveLength(
-        cattle.length
+      expect(load(restored.result)('[name="cattle"]:checked')).toHaveLength(30)
+      expect(load(restored.result)('[role="status"] dd').text()).toBe(
+        '1001 of 1001'
       )
+    })
+
+    test('a cross-sheet search saves the current ticks and selects only the chosen eligible animal', async () => {
+      const cattle = Array.from({ length: 32 }, (_, index) => ({
+        id: 'id-' + index,
+        earTag: 'UK51827340' + String(index).padStart(4, '0')
+      }))
+      cattle[30].earTag = 'UK918273400029'
+      cattle[31].lastVaccination = { cattleBCG: '2020-09-12' }
+      backendRequest.mockResolvedValue({ cphName: 'Tarbh Farm', cattle })
+      const first = await openSelection()
+      const $ = load(first.result)
+      const tags = JSON.parse($('[data-ear-tags]').attr('data-ear-tags'))
+      expect(tags[30]).toEqual({ label: 'UK 918273 400029', key: 'id-30' })
+      const secondUrl = selectCattleUrl + '/page-2'
+      const choice = { cattle: 'id-0', pick: '31', pickKey: 'id-30' }
+      for (const crumb of [null, 'invalid']) {
+        expect(
+          (await post(selectCattleUrl, first, choice, crumb)).statusCode
+        ).toBe(403)
+      }
+      for (const invalid of [{ pick: '33' }, { pickKey: 'id-31' }]) {
+        expect(
+          (await post(selectCattleUrl, first, { ...choice, ...invalid }))
+            .statusCode
+        ).toBe(400)
+      }
+      const chosen = await post(selectCattleUrl, first, choice)
+      expect(chosen.statusCode).toBe(303)
+      expect(chosen.headers.location).toBe(secondUrl + '#animal-31')
+      const second = await request({ url: secondUrl })
+      expect(load(second.result)('[name="cattle"]:checked').val()).toBe('id-30')
+      expect(load(second.result)('[role="status"] dd').text()).toBe('2 of 31')
+      expect(
+        (
+          await post(selectCattleUrl, first, {
+            cattle: 'id-0',
+            pick: '32',
+            pickKey: ''
+          })
+        ).headers.location
+      ).toBe(secondUrl + '#row-32')
+      const revisited = await request({ url: selectCattleUrl })
+      expect(load(revisited.result)('[name="cattle"]:checked').val()).toBe(
+        'id-0'
+      )
+      expect(load(revisited.result)('[role="status"] dd').text()).toBe(
+        '2 of 31'
+      )
+      expect(
+        (
+          await post(selectCattleUrl, revisited, {
+            action: 'review',
+            cattle: 'id-0'
+          })
+        ).headers.location
+      ).toBe(checkAnswersUrl)
+      const review = await request({ url: checkAnswersUrl })
+      expect(review.statusCode).toBe(200)
     })
 
     test('rejects invalid and out-of-range sheet URLs on both display and save', async () => {
@@ -586,7 +664,7 @@ describe('all cattle vaccinated', () => {
       expect(load(resumed.result)('[name="cattle"]:checked').val()).toBe(first)
     })
 
-    test.each(['autosave', 'continue', 'save-for-later'])(
+    test.each(['autosave', 'continue', 'review', 'save-for-later'])(
       'protects %s with a crumb',
       async (action) => {
         const page = await openSelection()
@@ -597,6 +675,29 @@ describe('all cattle vaccinated', () => {
         }
       }
     )
+
+    test('rejects invalid submissions without changing saved ticks', async () => {
+      const page = await openSelection()
+      const first = 'a01000000000001'
+      const last = 'a01000000000003'
+      await post(selectCattleUrl, page, { action: 'autosave', cattle: first })
+
+      for (const fields of [
+        { action: 'unknown', pick: '1', pickKey: first },
+        { action: 'autosave', deselected: 'from-another-work-list' },
+        { pick: '0', pickKey: first }
+      ]) {
+        const response = await post(selectCattleUrl, page, {
+          cattle: last,
+          ...fields
+        })
+        expect(response.statusCode).toBe(statusCodes.badRequest)
+      }
+      const restored = await request({ url: selectCattleUrl })
+      const checked = load(restored.result)('[name="cattle"]:checked')
+      expect(checked).toHaveLength(1)
+      expect(checked.val()).toBe(first)
+    })
 
     test('keeps ineligible and unlisted animals out of the draft', async () => {
       const page = await openSelection()

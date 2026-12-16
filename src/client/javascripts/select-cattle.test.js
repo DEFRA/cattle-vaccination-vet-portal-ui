@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { setImmediate } from 'node:timers/promises'
 import { Window } from 'happy-dom'
 import { load } from 'cheerio'
 
@@ -14,51 +15,54 @@ const view = readFileSync(
   'utf8'
 )
 const env = nunjucksConfig.options.compileOptions.environment
-const sheets = Array.from({ length: 6 }, (_, index) => ({
-  range: '0029–0029',
-  rows: [
-    {
-      number: index + 1,
-      selectionKey: String(index + 1),
-      earTag: `UK ${index}0029`,
-      earTagParts: { prefix: `UK ${index}`, lastFour: '0029' },
-      hasDuplicateLastFour: true,
-      isIneligible: index === 5
-    }
-  ]
+const rows = [1, 2, 3].map((number) => ({
+  number,
+  selectionKey: String(number),
+  earTag: 'UK ' + number + '0029',
+  earTagParts: { prefix: 'UK ' + number, lastFour: '0029' },
+  checked: number === 1,
+  isIneligible: number === 3
 }))
+const earTags = [
+  ...rows.map((row) => ({ label: row.earTag, key: row.selectionKey })),
+  { label: 'UK 40029', key: '4' }
+]
 const html = env.renderString(view, {
   ...context(),
-  sheets,
-  farmName: 'Tarbh Farm',
-  crumb: 'token',
-  firstPage: 1,
+  sheet: { rows, range: '0029–0029' },
+  earTags,
   pageNumber: 1,
-  totalPages: sheets.length,
-  selectableCount: 5,
-  formUrl: '/select?view=all'
+  totalPages: 2,
+  selectableCount: 3,
+  selectedCount: 2,
+  crumb: 'token',
+  formUrl: '/select',
+  pagination: {
+    items: [
+      { number: 1, current: true, href: '/select' },
+      { number: 2, href: '/select/page-2' }
+    ],
+    next: { href: '/select/page-2' }
+  }
 })
 const formHtml = load(html)('[data-select-cattle]').toString()
 
 describe('enhanced cattle selection', () => {
-  let browser
-  let document
-  let form
-  let search
-  let fetch
+  let browser, document, form, search, fetch, location
 
-  function mount(hash = '') {
+  function start(hash = '') {
     browser = new Window({ url: 'http://localhost/select' + hash })
     document = browser.document
     document.body.innerHTML = formHtml
     form = document.querySelector('form')
     search = document.querySelector('#ear-tag-search')
-    fetch = browser.fetch = vi.fn().mockResolvedValue({ status: 204 })
-  }
-
-  function start(hash = '') {
-    mount(hash)
-    initCattleSelection(document, browser)
+    fetch = vi.fn().mockResolvedValue({ status: 204 })
+    location = { hash, assign: vi.fn(), reload: vi.fn() }
+    initCattleSelection(document, {
+      fetch,
+      location,
+      addEventListener: browser.addEventListener.bind(browser)
+    })
   }
 
   afterEach(async () => {
@@ -80,162 +84,117 @@ describe('enhanced cattle selection', () => {
     search.dispatchEvent(new browser.Event('input'))
   }
 
-  function mountNativeSheet() {
-    mount()
-    form.dataset.allSheetsUrl = '/select/page-2?view=all'
-    form.setAttribute('action', '/select/page-2')
-    for (const section of form.querySelectorAll('section')) {
-      if (!section.querySelector('#animal-2')) section.remove()
-    }
-  }
-
-  test('upgrades a native sheet and searches cattle on a different sheet', async () => {
-    mountNativeSheet()
-    fetch.mockResolvedValueOnce({
-      ok: true,
-      text: async () =>
-        formHtml.replace('data-initial-page="1"', 'data-initial-page="2"')
-    })
-    await initCattleSelection(document, browser)
-    expect(fetch).toHaveBeenCalledWith('/select/page-2?view=all')
-    expect(document.querySelector('section:not([hidden]) h2').id).toBe('page-2')
-    search = document.querySelector('#ear-tag-search')
-    type('0029')
-    document.querySelector('[role="option"]').click()
-    expect(document.querySelector('#animal-1').checked).toBe(true)
-    expect(fetch.mock.lastCall[0]).toBe('/select?view=all')
-  })
-
-  test('keeps the native form usable when the enhanced checklist cannot load', async () => {
-    mountNativeSheet()
-    fetch.mockRejectedValueOnce(new Error('Offline'))
-    await initCattleSelection(document, browser)
-    expect(document.querySelector('form')).toBe(form)
-    expect(form.querySelector('[name="cattle"]').disabled).toBe(false)
-    expect(form.getAttribute('action')).toBe('/select/page-2')
-  })
-
-  test('preserves ticks made while the enhanced checklist is loading', async () => {
-    mountNativeSheet()
-    const loading = Promise.withResolvers()
-    fetch.mockReturnValueOnce(loading.promise)
-    const ready = initCattleSelection(document, browser)
-    form.querySelector('#animal-2').click()
-    loading.resolve({ ok: true, text: async () => formHtml })
-    await ready
-    expect(document.querySelector('form')).toBe(form)
-    expect(form.querySelector('#animal-2').checked).toBe(true)
-  })
-
-  test('opens the sheet from the URL, shows neighbouring links and supports browser history', () => {
-    start('#page-4')
-    expect(document.querySelector('section:not([hidden]) h2').id).toBe('page-4')
-    expect(document.querySelectorAll('[data-enhanced][hidden]')).toHaveLength(0)
-    expect(document.querySelector('[aria-current="page"]').hash).toBe('#page-4')
-    expect(
-      document.querySelector('li a[href="#page-2"]').parentElement.hidden
-    ).toBe(true)
-    document.querySelector('a[rel="next"]').click()
-    expect(browser.location.hash).toBe('#page-5')
-    expect(document.activeElement.id).toBe('page-5')
-    browser.history.replaceState(null, '', '#page-1')
-    browser.dispatchEvent(new browser.Event('hashchange'))
-    expect(document.activeElement.id).toBe('page-1')
-    expect(document.querySelector('a[rel="prev"]').parentElement.hidden).toBe(
-      true
-    )
-  })
-
-  test('keeps the pagination above the checklist and above the action buttons in sync', () => {
+  test('counts other sheets and updates the count when selecting or clearing this sheet', async () => {
     start()
-    const navs = [...form.querySelectorAll('nav.govuk-pagination')]
-    expect(navs).toHaveLength(2)
-    const [top, bottom] = navs
-    expect(
-      bottom.nextElementSibling.classList.contains('govuk-button-group')
-    ).toBe(true)
-    expect(top.nextElementSibling.hasAttribute('data-cattle-page')).toBe(true)
-
-    bottom.querySelector('[rel="next"]').click()
-    expect(document.activeElement.id).toBe('page-2')
-    for (const nav of navs) {
-      expect(nav.hidden).toBe(false)
-      expect(nav.querySelector('[aria-current="page"]').hash).toBe('#page-2')
-      expect(nav.querySelector('[rel="prev"]').hash).toBe('#page-1')
-    }
-
-    top.querySelector('a[href="#page-6"]').click()
-    for (const nav of navs) {
-      expect(nav.querySelector('[aria-current="page"]').hash).toBe('#page-6')
-      expect(nav.querySelector('[rel="next"]').parentElement.hidden).toBe(true)
-    }
-    bottom.querySelector('[rel="prev"]').click()
-    expect(document.activeElement.id).toBe('page-5')
+    const selectPage = form.querySelector('[data-select-page]')
+    expect(selectPage.indeterminate).toBe(true)
+    expect(form.querySelector('dd').textContent).toBe('2 of 3')
+    selectPage.click()
+    expect(form.querySelector('dd').textContent).toBe('3 of 3')
+    expect(form.querySelector('#animal-3').checked).toBe(false)
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1))
+    selectPage.click()
+    expect(form.querySelector('dd').textContent).toBe('1 of 3')
+    expect(form.querySelector('[data-continue]').value).toBe('review')
   })
 
-  test('finds duplicate endings, chooses the exact animal by keyboard and saves immediately', () => {
+  test('finds matching suffixes across sheets and picks the exact result with the keyboard', () => {
     start()
-    type('0020')
-    expect(document.querySelector('[data-search-status]').textContent).toBe(
+    type('9999')
+    expect(form.querySelector('[data-search-status]').textContent).toBe(
       'No matching ear tags'
     )
     type('0029')
-    expect(document.querySelectorAll('[role="option"]')).toHaveLength(6)
+    expect(form.querySelectorAll('[role="option"]')).toHaveLength(4)
     press('ArrowDown')
     press('ArrowDown')
     expect(search.getAttribute('aria-activedescendant')).toBe('match-animal-2')
     press('Enter')
-    expect(browser.location.hash).toBe('#page-2')
     expect(document.activeElement.id).toBe('animal-2')
-    expect(document.activeElement.checked).toBe(true)
-    expect(document.querySelector('.app-cattle-row--found')).toBeTruthy()
-    expect(document.querySelector('[role="status"] dd').textContent).toBe(
-      '1 of 5'
-    )
+    expect(form.querySelector('dd').textContent).toBe('3 of 3')
+    expect(fetch.mock.lastCall[0]).toBe('/select')
     expect(JSON.parse(fetch.mock.lastCall[1].body)).toEqual({
       action: 'autosave',
+      crumb: 'token',
       cattle: ['2'],
-      deselected: [],
-      crumb: 'token'
+      deselected: []
     })
+  })
 
+  test('submits the current sheet and off-page pick, including after Escape', () => {
+    start()
+    form.requestSubmit = vi.fn()
     type('00')
     press('Escape')
     expect(search.getAttribute('aria-expanded')).toBe('false')
     press('ArrowUp')
     press('Enter')
-    expect(browser.location.hash).toBe('#page-6')
+    expect(form.requestSubmit).toHaveBeenCalledWith(form.elements.pick)
+    expect(form.elements.pick.value).toBe('4')
+    expect(form.elements.pickKey.value).toBe('4')
+  })
+
+  test('focuses a cross-page result without changing it on reload and keeps disabled rows unticked', () => {
+    start('#row-3')
     expect(document.activeElement.tagName).toBe('TR')
-    expect(document.querySelector('#animal-6').checked).toBe(false)
-    expect(fetch).toHaveBeenCalledTimes(1)
-  })
-
-  test('chooses a suggestion by pointer and keeps already selected animals checked', async () => {
-    start()
-    document.querySelector('#animal-1').click()
-    await Promise.resolve()
     type('0029')
-    document.querySelector('[role="option"]').click()
-    expect(document.querySelector('#animal-1').checked).toBe(true)
-    expect(fetch).toHaveBeenCalledTimes(1)
+    document.querySelector('#match-animal-1').click()
+    expect(document.activeElement.id).toBe('animal-1')
+    expect(fetch).not.toHaveBeenCalled()
   })
 
-  test('saves rapid changes in order, finishes autosaving before continuing and reports failures', async () => {
+  test('waits for all queued ticks before following either pagination bar', async () => {
     start()
-    const firstSave = Promise.withResolvers()
-    const lastSave = Promise.withResolvers()
+    const first = Promise.withResolvers()
+    const last = Promise.withResolvers()
+    fetch.mockReturnValueOnce(first.promise).mockReturnValueOnce(last.promise)
+    form.querySelector('#animal-1').click()
+    form.querySelector('#animal-2').click()
+    const click = new browser.MouseEvent('click', {
+      bubbles: true,
+      cancelable: true
+    })
+    form.querySelectorAll('nav a[rel="next"]')[1].dispatchEvent(click)
+    expect(click.defaultPrevented).toBe(true)
+    expect(location.assign).not.toHaveBeenCalled()
+    first.resolve({ status: 204 })
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+    expect(JSON.parse(fetch.mock.lastCall[1].body)).toMatchObject({
+      cattle: ['2'],
+      deselected: []
+    })
+    last.resolve({ status: 204 })
+    await vi.waitFor(() =>
+      expect(location.assign).toHaveBeenCalledWith(
+        'http://localhost/select/page-2'
+      )
+    )
+  })
+
+  test('keeps unsaved ticks on failure and retries before navigating', async () => {
+    start()
     fetch
-      .mockReturnValueOnce(firstSave.promise)
-      .mockReturnValueOnce(lastSave.promise)
-    const selectPage = document.querySelector('#select-page-1')
-    selectPage.click()
-    selectPage.click()
-    document.querySelector('#animal-2').click()
-    expect(fetch).toHaveBeenCalledTimes(1)
-    expect(document.querySelector('#animal-1').checked).toBe(false)
-    expect(document.querySelector('#select-page-6').disabled).toBe(true)
+      .mockRejectedValueOnce(new Error('Offline'))
+      .mockResolvedValueOnce({ status: 500 })
+    form.querySelector('#animal-2').click()
+    const error = form.querySelector('[data-save-error]')
+    await vi.waitFor(() => expect(error.hidden).toBe(false))
+    form.querySelector('nav a[rel="next"]').click()
+    await setImmediate()
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(location.assign).not.toHaveBeenCalled()
+    expect(form.querySelector('#animal-2').checked).toBe(true)
+    form.querySelector('nav a[rel="next"]').click()
+    await vi.waitFor(() => expect(location.assign).toHaveBeenCalledOnce())
+    expect(error.hidden).toBe(true)
+  })
+
+  test('submits the current values after an outstanding autosave fails', async () => {
+    start()
+    const saving = Promise.withResolvers()
+    fetch.mockReturnValueOnce(saving.promise)
+    form.querySelector('#animal-2').click()
     const button = form.querySelector('[data-continue]')
-    expect(button.value).toBe('continue')
     const submit = new browser.SubmitEvent('submit', {
       cancelable: true,
       submitter: button
@@ -243,22 +202,9 @@ describe('enhanced cattle selection', () => {
     form.requestSubmit = vi.fn()
     form.dispatchEvent(submit)
     expect(submit.defaultPrevented).toBe(true)
-
-    firstSave.resolve({ status: 204 })
-    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
-    expect(JSON.parse(fetch.mock.lastCall[1].body)).toMatchObject({
-      cattle: ['2'],
-      deselected: ['1']
-    })
-    lastSave.reject(new Error('Offline'))
+    saving.reject(new Error('Offline'))
     await vi.waitFor(() =>
       expect(form.requestSubmit).toHaveBeenCalledWith(button)
-    )
-    expect(document.querySelector('[data-save-error]').hidden).toBe(false)
-
-    document.querySelector('#animal-2').click()
-    await vi.waitFor(() =>
-      expect(document.querySelector('[data-save-error]').hidden).toBe(true)
     )
   })
 })
