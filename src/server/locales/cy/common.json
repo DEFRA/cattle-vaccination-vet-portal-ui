@@ -99,7 +99,9 @@
         "missingMonth": "Rhaid i ddyddiad dod i ben yr hydoddyn gynnwys mis",
         "missingYear": "Rhaid i ddyddiad dod i ben yr hydoddyn gynnwys blwyddyn",
         "invalidExpiry": "Nodwch ddyddiad dod i ben dilys ar gyfer yr hydoddyn, er enghraifft 4 2033"
-      }
+      },
+      "optionalDiluent": "Gadewch fanylion yr hydoddyn yn wag os na wnaethoch ddefnyddio hydoddyn.",
+      "numberTooLong": "Rhaid i rif y swp fod yn 80 o nodau neu lai"
     },
     "allCattleVaccinated": {
       "question": "A gafodd yr holl wartheg eu brechu ar {{date}}?",
@@ -131,7 +133,11 @@
       "cattleRange": "Tudalen {{page}} o {{total}} - ystod gwartheg {{range}}",
       "submitHeading": "Cyflwynwch fanylion y brechiad nawr",
       "declaration": "Drwy gyflwyno manylion y brechiad, rydych yn cadarnhau, hyd eithaf eich gwybodaeth, fod y manylion rydych yn eu rhoi yn gywir.",
-      "submit": "Cyflwyno manylion y brechiad"
+      "submit": "Cyflwyno manylion y brechiad",
+      "notProvided": "Heb ei ddarparu",
+      "submitError": "Nid oedd modd inni gadarnhau bod eich adroddiad brechu wedi’i gyflwyno. Rhowch gynnig arall arni yn nes ymlaen. Os bydd y broblem yn parhau, cysylltwch â ni am help.",
+      "reviewChanged": "Mae eich atebion wedi newid. Gwiriwch nhw eto cyn cyflwyno.",
+      "notVaccinated": "Heb ei frechu"
     },
     "workList": {
       "title": "{{name}} - rhestr frechu bTB",
@@ -168,6 +174,34 @@
     },
     "cookies": {
       "title": "Cwcis"
+    },
+    "vaccinationConfirmation": {
+      "title": "Adroddiad brechu wedi’i gyflwyno",
+      "reportMore": "Rhoi gwybod am ragor o frechiadau"
+    },
+    "selectCattle": {
+      "title": "Dewiswch yr holl wartheg sydd wedi’u brechu",
+      "search": "Chwiliwch am anifeiliaid",
+      "searchHint": "Nodwch 4 digid olaf y tag clust swyddogol",
+      "noMatches": "Dim tagiau clust sy’n cyfateb",
+      "matches": "Tagiau clust sy’n cyfateb",
+      "count": "Anifeiliaid a ddewiswyd",
+      "ofTotal": "o {{total}}",
+      "saveBeforePaging": "Defnyddiwch Parhau a chadw i gadw eich newidiadau cyn symud ymlaen.",
+      "autosaveHint": "Mae’r gwartheg a ddewiswch yn cael eu cadw’n awtomatig wrth i chi fynd ymlaen.",
+      "saveError": "Nid oedd modd cadw eich newidiadau diweddaraf yn awtomatig. Defnyddiwch fotwm cadw i gadw eich dewis.",
+      "pages": "Tudalennau’r rhestr wartheg",
+      "page": "Tudalen {{page}}",
+      "previous": "Blaenorol",
+      "next": "Nesaf",
+      "selectPage": "Dewiswch yr holl wartheg ar dudalen {{page}}",
+      "earTag": "Dewiswch rif y tag clust",
+      "comments": "Sylwadau",
+      "dob": "Dyddiad geni",
+      "male": "Gwryw",
+      "female": "Benyw",
+      "unknown": "Anhysbys",
+      "empty": "Nid oes gwartheg ar y rhestr waith hon."
     }
   },
   "govuk-analytics-consent": {

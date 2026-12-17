@@ -52,6 +52,23 @@ describe('#backend client', () => {
     })
   })
 
+  test('sends a JSON report with the service token', async () => {
+    config.set('serviceAuth.enabled', true)
+    send.mockResolvedValue({ WebIdentityToken: 'signed-token' })
+    await backendRequest('/reports', {
+      method: 'POST',
+      body: { animalIds: ['animal-1'] }
+    })
+    expect(fetch).toHaveBeenCalledWith('http://127.0.0.1:3002/reports', {
+      method: 'POST',
+      headers: {
+        authorization: 'Bearer signed-token',
+        'content-type': 'application/json'
+      },
+      body: '{"animalIds":["animal-1"]}'
+    })
+  })
+
   test('Should throw when the backend response is not ok', async () => {
     fetch.mockResolvedValue({ ok: false, status: 502 })
 

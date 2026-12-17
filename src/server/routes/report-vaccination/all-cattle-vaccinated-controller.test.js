@@ -13,6 +13,7 @@ const reportUrl = `${taskListUrl}/work-lists/list-1/report-vaccination`
 const dateUrl = `${reportUrl}/date`
 const batchDetailsUrl = `${reportUrl}/vaccine-batch-details`
 const pageUrl = `${reportUrl}/all-cattle-vaccinated`
+const selectCattleUrl = `${reportUrl}/select-vaccinated-cattle`
 const checkAnswersUrl = `${reportUrl}/check-answers`
 const dateValues = {
   'vaccination-date-day': '12',
@@ -66,20 +67,20 @@ describe('all cattle vaccinated', () => {
     })
   }
 
-  async function openQuestion(query = '') {
+  async function openQuestion(query = '', batch = batchValues) {
     const datePage = await request({ url: dateUrl })
     const savedDate = await post(dateUrl, datePage, dateValues)
     expect(savedDate.headers.location).toBe(batchDetailsUrl)
 
     const batchPage = await request({ url: batchDetailsUrl })
-    const savedBatch = await post(batchDetailsUrl, batchPage, batchValues)
+    const savedBatch = await post(batchDetailsUrl, batchPage, batch)
     expect(savedBatch.headers.location).toBe(pageUrl)
 
     return request({ url: `${pageUrl}${query}` })
   }
 
-  async function openCheckAnswers(query = '') {
-    const question = await openQuestion()
+  async function openCheckAnswers(query = '', batch = batchValues) {
+    const question = await openQuestion('', batch)
     const saved = await post(pageUrl, question, {
       'all-cattle-vaccinated': 'yes',
       action: 'continue'
@@ -102,12 +103,14 @@ describe('all cattle vaccinated', () => {
       cph: { locationName: 'Tarbh Farm' },
       cphName: 'Tarbh Farm',
       cattle: [
-        { earTag: 'UK977985345673' },
+        { id: 'a01000000000001', earTag: 'UK977985345673' },
         {
+          id: 'a01000000000002',
           earTag: 'UK977985345674',
           lastVaccination: { cattleBCG: '2020-09-12' }
         },
         {
+          id: 'a01000000000003',
           earTag: 'UK977985345675',
           lastVaccination: { cattleBCG: '2020-02-12' }
         }
@@ -170,7 +173,7 @@ describe('all cattle vaccinated', () => {
       })
       expect(saved.statusCode).toBe(303)
       expect(saved.headers.location).toBe(
-        answer === 'yes' ? checkAnswersUrl : taskListUrl
+        answer === 'yes' ? checkAnswersUrl : selectCattleUrl
       )
 
       const resumed = await request({ url: pageUrl })
@@ -228,10 +231,115 @@ describe('all cattle vaccinated', () => {
     expect(
       $page('.govuk-summary-list__actions a[aria-disabled="true"]:not([href])')
     ).toHaveLength(5)
-    expect($page('button[disabled]').text().trim()).toBe(
+    const form = $page(`form[method="post"][action="${checkAnswersUrl}"]`)
+    expect(form.find('input[name="crumb"]').val()).toBeTruthy()
+    expect(form.find('button[type="submit"]:enabled').text().trim()).toBe(
       'Submit vaccination details'
     )
     expect($page('a.govuk-button--secondary').attr('href')).toBe(taskListUrl)
+  })
+
+  function submitReview(page, crumb) {
+    return post(
+      checkAnswersUrl,
+      page,
+      { reviewKey: load(page.result)('[name="reviewKey"]').val() },
+      crumb
+    )
+  }
+
+  test.each([true, false])(
+    'submits the reviewed cattle and batches (diluent %s)',
+    async (withDiluent) => {
+      const batch = withDiluent
+        ? batchValues
+        : Object.fromEntries(
+            Object.entries(batchValues).filter(([key]) =>
+              key.startsWith('vaccine-')
+            )
+          )
+      const review = await openCheckAnswers('', batch)
+      if (!withDiluent) {
+        expect(
+          load(review.result)('.govuk-summary-list__value').text()
+        ).toContain('Not provided')
+      }
+      backendRequest.mockClear().mockResolvedValueOnce({ id: 'visit-1' })
+      const saved = await submitReview(review)
+      expect(backendRequest).toHaveBeenCalledExactlyOnceWith(
+        '/workorders/BTBWOV-00002/work-lists/list-1/vaccination-reports',
+        {
+          method: 'POST',
+          body: {
+            vaccinationDate: '2020-10-12',
+            vaccine: { number: '125007G', expiry: '2033-12' },
+            ...(withDiluent
+              ? { diluent: { number: '1212', expiry: '2027-01' } }
+              : {}),
+            animalIds: ['a01000000000001', 'a01000000000003']
+          }
+        }
+      )
+      expect(saved.statusCode).toBe(303)
+      expect(saved.headers.location).toBe(`${reportUrl}/confirmation`)
+      const confirmation = await request({ url: saved.headers.location })
+      expect(load(confirmation.result)('.govuk-panel h1').text().trim()).toBe(
+        'Vaccination report submitted'
+      )
+      const repeated = await submitReview(review)
+      expect(repeated.headers.location).toBe(saved.headers.location)
+      expect(backendRequest).toHaveBeenCalledTimes(1)
+    }
+  )
+
+  test('preserves the checked answers and lets the vet retry after a failed submission', async () => {
+    const review = await openCheckAnswers('?lang=cy')
+    backendRequest
+      .mockClear()
+      .mockRejectedValueOnce(new Error('Service unavailable'))
+    const failed = await submitReview(review)
+    expect(failed.statusCode).toBe(statusCodes.serviceUnavailable)
+    const $page = load(failed.result)
+    expect($page('h1').text()).toBe(load(review.result)('h1').text())
+    expect($page('.govuk-error-summary').text()).toContain(
+      'Rhowch gynnig arall arni'
+    )
+    expect($page('.govuk-summary-list__value').text()).toContain('125007G')
+    expect($page('form input[name="crumb"]').val()).toBeTruthy()
+    expect($page('title').text()).toContain('Gwall')
+    expect(backendRequest).toHaveBeenCalledTimes(1)
+    expect(
+      (await request({ url: `${reportUrl}/confirmation` })).headers.location
+    ).toBe(checkAnswersUrl)
+    backendRequest.mockResolvedValueOnce({ id: 'visit-1' })
+    expect((await submitReview(failed)).headers.location).toBe(
+      `${reportUrl}/confirmation`
+    )
+  })
+
+  test.each([null, 'invalid'])(
+    'rejects report submission with crumb %s',
+    async (crumb) => {
+      const review = await openCheckAnswers()
+      backendRequest.mockClear()
+      expect((await submitReview(review, crumb)).statusCode).toBe(
+        statusCodes.forbidden
+      )
+      expect(backendRequest).not.toHaveBeenCalled()
+    }
+  )
+
+  test('requires a fresh review when the answers changed in another tab', async () => {
+    const review = await openCheckAnswers()
+    const edit = await request({ url: dateUrl })
+    await post(dateUrl, edit, { ...dateValues, 'vaccination-date-day': '13' })
+    backendRequest.mockClear()
+    const stale = await submitReview(review)
+    expect(stale.statusCode).toBe(statusCodes.conflict)
+    expect(load(stale.result)('.govuk-error-summary').text()).toContain(
+      'Your answers have changed'
+    )
+    expect(backendRequest).not.toHaveBeenCalled()
   })
 
   test('shows translated review labels and dates in Welsh', async () => {
@@ -248,6 +356,418 @@ describe('all cattle vaccinated', () => {
     expect($page('.govuk-summary-list__value').eq(3).text().trim()).toBe(
       'Rhagfyr 2033'
     )
+  })
+
+  describe('selecting vaccinated cattle', () => {
+    async function openSelection(query = '') {
+      const question = await openQuestion()
+      const no = await post(pageUrl, question, {
+        'all-cattle-vaccinated': 'no'
+      })
+      expect(no.headers.location).toBe(selectCattleUrl)
+      return request({ url: selectCattleUrl + query })
+    }
+
+    test('loads the selection script only on populated selection sheets', async () => {
+      const selector = 'script[type="module"][src$="/select-cattle-page.js"]'
+      const cattle = Array.from({ length: 31 }, (_, index) => ({
+        id: 'id-' + index,
+        earTag: 'UK51827340' + String(index).padStart(4, '0')
+      }))
+      backendRequest.mockResolvedValue({ cattle })
+      const first = await openSelection()
+      const second = await request({ url: selectCattleUrl + '/page-2' })
+      const question = await request({ url: pageUrl })
+
+      expect(load(first.result)(selector)).toHaveLength(1)
+      expect(load(second.result)(selector)).toHaveLength(1)
+      expect(load(question.result)(selector)).toHaveLength(0)
+
+      backendRequest.mockResolvedValue({ cattle: [] })
+      const empty = await request({ url: selectCattleUrl })
+      expect(load(empty.result)(selector)).toHaveLength(0)
+    })
+
+    test('saves one printed sheet at a time and reviews the selections from all sheets', async () => {
+      const cattle = Array.from({ length: 66 }, (_, index) => ({
+        id: 'id-' + index,
+        earTag: 'UK51827340' + String(index).padStart(4, '0')
+      }))
+      cattle[30].earTag = 'UK918273400029'
+      backendRequest.mockResolvedValue({
+        cattle: cattle.reverse(),
+        cphName: 'Tarbh Farm'
+      })
+
+      const secondUrl = selectCattleUrl + '/page-2'
+      const thirdUrl = selectCattleUrl + '/page-3'
+      const first = await openSelection()
+      const $first = load(first.result)
+      expect(first.statusCode).toBe(200)
+      expect($first('h1').text()).toBe('Select all vaccinated cattle')
+      const firstForm = $first(`form[action="${selectCattleUrl}"]`)
+      expect(firstForm.find('input[name="crumb"]').val()).toBeTruthy()
+      expect(firstForm.find('h2').text()).toBe(
+        'Page 1 of 3 - cattle range 0000–0029'
+      )
+      expect(firstForm.find('[name="cattle"]')).toHaveLength(30)
+      expect(firstForm.find('[role="status"] dd').text()).toBe('0 of 66')
+      expect(firstForm.find('[name="cattle"]').last().val()).toBe('id-29')
+      expect(
+        firstForm.find('.app-work-list__last-four--duplicate').text()
+      ).toBe('0029')
+      const next = await post(selectCattleUrl, first, {
+        action: 'continue',
+        cattle: 'id-29'
+      })
+      expect(next.statusCode).toBe(303)
+      expect(next.headers.location).toBe(secondUrl)
+
+      const second = await request({ url: next.headers.location })
+      const $second = load(second.result)
+      const secondForm = $second(`form[action="${secondUrl}"]`)
+      expect(secondForm.find('h2').text()).toBe(
+        'Page 2 of 3 - cattle range 0029–0064'
+      )
+      expect(secondForm.find('[name="cattle"]')).toHaveLength(35)
+      expect(secondForm.find('[name="cattle"]').first().val()).toBe('id-30')
+      expect(
+        secondForm.find('.app-work-list__last-four--duplicate').text()
+      ).toBe('0029')
+      expect(secondForm.find('input[name="crumb"]').val()).toBeTruthy()
+      expect($second('.govuk-back-link').attr('href')).toBe(selectCattleUrl)
+      const offPage = await post(secondUrl, second, {
+        action: 'continue',
+        cattle: 'id-29'
+      })
+      expect(offPage.statusCode).toBe(statusCodes.badRequest)
+      for (const crumb of [null, 'invalid']) {
+        expect(
+          (await post(secondUrl, second, { action: 'continue' }, crumb))
+            .statusCode
+        ).toBe(statusCodes.forbidden)
+      }
+
+      const later = await post(secondUrl, second, {
+        action: 'save-for-later',
+        cattle: 'id-30'
+      })
+      expect(later.headers.location).toBe(taskListUrl)
+      const revisited = await request({ url: selectCattleUrl })
+      expect(load(revisited.result)('[name="cattle"]:checked').val()).toBe(
+        'id-29'
+      )
+      await post(selectCattleUrl, revisited, { action: 'continue' })
+      const resumed = await request({ url: secondUrl })
+      expect(load(resumed.result)('[name="cattle"]:checked').val()).toBe(
+        'id-30'
+      )
+      const saved = await post(secondUrl, resumed, {
+        action: 'continue',
+        cattle: 'id-30'
+      })
+      expect(saved.headers.location).toBe(thirdUrl)
+
+      const third = await request({ url: thirdUrl })
+      const $third = load(third.result)
+      expect($third('form h2').text()).toBe(
+        'Page 3 of 3 - cattle range 0065–0065'
+      )
+      expect($third('[name="cattle"]')).toHaveLength(1)
+      expect($third('.govuk-back-link').attr('href')).toBe(secondUrl)
+      const finished = await post(thirdUrl, third, {
+        action: 'continue',
+        cattle: 'id-65'
+      })
+      expect(finished.headers.location).toBe(checkAnswersUrl)
+      const review = await request({ url: finished.headers.location })
+      expect(load(review.result)('.govuk-back-link').attr('href')).toBe(
+        thirdUrl
+      )
+      backendRequest.mockClear().mockResolvedValueOnce({ id: 'visit-1' })
+      expect((await submitReview(review)).headers.location).toBe(
+        reportUrl + '/confirmation'
+      )
+      expect(backendRequest).toHaveBeenCalledExactlyOnceWith(
+        '/workorders/BTBWOV-00002/work-lists/list-1/vaccination-reports',
+        {
+          method: 'POST',
+          body: expect.objectContaining({ animalIds: ['id-30', 'id-65'] })
+        }
+      )
+    })
+
+    test('renders a single sheet of a work list with over 1,000 cattle', async () => {
+      const cattle = Array.from({ length: 1001 }, (_, index) => ({
+        id: 'id-' + index,
+        earTag: 'UK51827340' + String(index).padStart(4, '0')
+      }))
+      backendRequest.mockResolvedValue({ cphName: 'Tarbh Farm', cattle })
+      const first = await openSelection()
+      const $first = load(first.result)
+      expect($first('[name="cattle"]')).toHaveLength(30)
+      const links = (nav) =>
+        nav
+          .find('li')
+          .map((_, item) => $first(item).text().trim())
+          .get()
+      const [top, bottom] = $first('nav.govuk-pagination').toArray()
+      for (const nav of [top, bottom]) {
+        expect(links($first(nav))).toEqual(['1', '2', '⋯', '29'])
+        expect($first(nav).find('[aria-current="page"]').attr('href')).toBe(
+          selectCattleUrl
+        )
+        expect($first(nav).find('[rel="prev"]')).toHaveLength(0)
+        expect($first(nav).find('[rel="next"]').attr('href')).toBe(
+          selectCattleUrl + '/page-2'
+        )
+      }
+      const middle = load(
+        (await request({ url: selectCattleUrl + '/page-7?lang=cy' })).result
+      )
+      const nav = middle('form nav').first()
+      expect(links(nav)).toEqual(['1', '⋯', '6', '7', '8', '⋯', '29'])
+      expect(nav.find('[aria-current="page"]').attr('aria-label')).toBe(
+        'Tudalen 7'
+      )
+      const last = await request({ url: selectCattleUrl + '/page-29' })
+      const $ = load(last.result)
+      expect($('form h2').text()).toContain('0975–1000')
+      expect($('form nav [rel="next"]')).toHaveLength(0)
+      expect($('[name="cattle"]')).toHaveLength(26)
+    })
+
+    test('accepts a save from an older all-sheets form', async () => {
+      const cattle = Array.from({ length: 1001 }, (_, index) => ({
+        id: 'id-' + index,
+        earTag: 'UK51827340' + String(index).padStart(4, '0')
+      }))
+      backendRequest.mockResolvedValue({ cphName: 'Tarbh Farm', cattle })
+      const page = await openSelection()
+      const form = load(page.result)('form[data-select-cattle]')
+      const fullUrl = selectCattleUrl + '?view=all'
+      const values = new FormData()
+      values.set('crumb', form.find('[name="crumb"]').val())
+      for (const animal of cattle) {
+        values.append('cattle', animal.id)
+      }
+      values.set('action', 'continue')
+      const body = new Response(values)
+      const saved = await request({
+        method: 'POST',
+        url: fullUrl,
+        headers: { 'content-type': body.headers.get('content-type') },
+        payload: Buffer.from(await body.arrayBuffer())
+      })
+      expect(saved.headers.location).toBe(checkAnswersUrl)
+      const restored = await request({ url: fullUrl })
+      expect(load(restored.result)('[name="cattle"]:checked')).toHaveLength(30)
+      expect(load(restored.result)('[role="status"] dd').text()).toBe(
+        '1001 of 1001'
+      )
+    })
+
+    test('a cross-sheet search saves the current ticks and selects only the chosen eligible animal', async () => {
+      const cattle = Array.from({ length: 32 }, (_, index) => ({
+        id: 'id-' + index,
+        earTag: 'UK51827340' + String(index).padStart(4, '0')
+      }))
+      cattle[30].earTag = 'UK918273400029'
+      cattle[31].lastVaccination = { cattleBCG: '2020-09-12' }
+      backendRequest.mockResolvedValue({ cphName: 'Tarbh Farm', cattle })
+      const first = await openSelection()
+      const $ = load(first.result)
+      const tags = JSON.parse($('[data-ear-tags]').attr('data-ear-tags'))
+      expect(tags[30]).toEqual({ label: 'UK 918273 400029', key: 'id-30' })
+      const secondUrl = selectCattleUrl + '/page-2'
+      const choice = { cattle: 'id-0', pick: '31', pickKey: 'id-30' }
+      for (const crumb of [null, 'invalid']) {
+        expect(
+          (await post(selectCattleUrl, first, choice, crumb)).statusCode
+        ).toBe(403)
+      }
+      for (const invalid of [{ pick: '33' }, { pickKey: 'id-31' }]) {
+        expect(
+          (await post(selectCattleUrl, first, { ...choice, ...invalid }))
+            .statusCode
+        ).toBe(400)
+      }
+      const chosen = await post(selectCattleUrl, first, choice)
+      expect(chosen.statusCode).toBe(303)
+      expect(chosen.headers.location).toBe(secondUrl + '#animal-31')
+      const second = await request({ url: secondUrl })
+      expect(load(second.result)('[name="cattle"]:checked').val()).toBe('id-30')
+      expect(load(second.result)('[role="status"] dd').text()).toBe('2 of 31')
+      expect(
+        (
+          await post(selectCattleUrl, first, {
+            cattle: 'id-0',
+            pick: '32',
+            pickKey: ''
+          })
+        ).headers.location
+      ).toBe(secondUrl + '#row-32')
+      const revisited = await request({ url: selectCattleUrl })
+      expect(load(revisited.result)('[name="cattle"]:checked').val()).toBe(
+        'id-0'
+      )
+      expect(load(revisited.result)('[role="status"] dd').text()).toBe(
+        '2 of 31'
+      )
+      expect(
+        (
+          await post(selectCattleUrl, revisited, {
+            action: 'review',
+            cattle: 'id-0'
+          })
+        ).headers.location
+      ).toBe(checkAnswersUrl)
+      const review = await request({ url: checkAnswersUrl })
+      expect(review.statusCode).toBe(200)
+    })
+
+    test('rejects invalid and out-of-range sheet URLs on both display and save', async () => {
+      const page = await openSelection()
+      for (const suffix of ['/page-0', '/page-two', '/page-2']) {
+        const url = selectCattleUrl + suffix
+        expect((await request({ url })).statusCode).toBe(statusCodes.notFound)
+        expect((await post(url, page, { action: 'continue' })).statusCode).toBe(
+          statusCodes.notFound
+        )
+      }
+      expect((await request({ url: checkAnswersUrl })).headers.location).toBe(
+        selectCattleUrl
+      )
+    })
+
+    test('allows an empty work list to continue from its first page', async () => {
+      backendRequest.mockResolvedValue({ cphName: 'Tarbh Farm', cattle: [] })
+      const page = await openSelection()
+      expect(page.statusCode).toBe(200)
+      expect(load(page.result)('[name="cattle"]')).toHaveLength(0)
+      const saved = await post(selectCattleUrl, page, { action: 'continue' })
+      expect(saved.headers.location).toBe(checkAnswersUrl)
+    })
+
+    test('restores selections after autosave and save for later, including deselection', async () => {
+      const page = await openSelection('?lang=cy')
+      const $ = load(page.result)
+      expect($('h1').text()).toBe('Dewiswch yr holl wartheg sydd wedi’u brechu')
+      expect($('[name="cattle"]:disabled').val()).toBe('a01000000000002')
+      expect($('[role="status"] dd').text()).toBe('0 o 2')
+      const crumb = $('[name="crumb"]').val()
+      const first = 'a01000000000001'
+      const last = 'a01000000000003'
+      const save = (cattle, deselected = []) =>
+        request({
+          method: 'POST',
+          url: selectCattleUrl,
+          payload: { action: 'autosave', cattle, deselected, crumb }
+        })
+      expect((await save([first])).statusCode).toBe(204)
+      expect((await save([last])).statusCode).toBe(204)
+      const both = await request({ url: selectCattleUrl })
+      expect(load(both.result)('[name="cattle"]:checked')).toHaveLength(2)
+      expect((await save([], [first])).statusCode).toBe(204)
+      const restored = await request({ url: selectCattleUrl })
+      expect(
+        load(restored.result)('[name="cattle"]:checked')
+          .map((_, box) => box.attribs.value)
+          .get()
+      ).toEqual([last])
+      const later = await post(selectCattleUrl, restored, {
+        action: 'save-for-later',
+        cattle: first
+      })
+      expect(later.headers.location).toBe(taskListUrl)
+      const resumed = await request({ url: selectCattleUrl })
+      expect(load(resumed.result)('[name="cattle"]:checked').val()).toBe(first)
+    })
+
+    test.each(['autosave', 'continue', 'review', 'save-for-later'])(
+      'protects %s with a crumb',
+      async (action) => {
+        const page = await openSelection()
+        for (const crumb of [null, 'invalid']) {
+          expect(
+            (await post(selectCattleUrl, page, { action }, crumb)).statusCode
+          ).toBe(403)
+        }
+      }
+    )
+
+    test('rejects invalid submissions without changing saved ticks', async () => {
+      const page = await openSelection()
+      const first = 'a01000000000001'
+      const last = 'a01000000000003'
+      await post(selectCattleUrl, page, { action: 'autosave', cattle: first })
+
+      for (const fields of [
+        { action: 'unknown', pick: '1', pickKey: first },
+        { action: 'autosave', deselected: 'from-another-work-list' },
+        { pick: '0', pickKey: first }
+      ]) {
+        const response = await post(selectCattleUrl, page, {
+          cattle: last,
+          ...fields
+        })
+        expect(response.statusCode).toBe(statusCodes.badRequest)
+      }
+      const restored = await request({ url: selectCattleUrl })
+      const checked = load(restored.result)('[name="cattle"]:checked')
+      expect(checked).toHaveLength(1)
+      expect(checked.val()).toBe(first)
+    })
+
+    test('keeps ineligible and unlisted animals out of the draft', async () => {
+      const page = await openSelection()
+      for (const cattle of ['a01000000000002', 'from-another-work-list']) {
+        expect(
+          (await post(selectCattleUrl, page, { action: 'continue', cattle }))
+            .statusCode
+        ).toBe(400)
+      }
+      expect((await request({ url: checkAnswersUrl })).headers.location).toBe(
+        selectCattleUrl
+      )
+    })
+
+    test('reviews the three possible statuses and submits only the selected animal', async () => {
+      const page = await openSelection()
+      const saved = await post(selectCattleUrl, page, {
+        action: 'continue',
+        cattle: 'a01000000000003'
+      })
+      expect(saved.headers.location).toBe(checkAnswersUrl)
+      const review = await request({ url: checkAnswersUrl })
+      const $ = load(review.result)
+      expect(
+        $('.app-vaccination-review dd.govuk-summary-list__value')
+          .map((_, el) => $(el).text())
+          .get()
+      ).toEqual([
+        'Not vaccinated',
+        'Not eligible: earliest vaccination date 12/05/2021',
+        'Vaccinated'
+      ])
+      expect($('.govuk-back-link').attr('href')).toBe(selectCattleUrl)
+      expect(
+        $('.govuk-summary-list__value').filter(
+          (_, el) => $(el).text().trim() === '1'
+        )
+      ).toHaveLength(2)
+      backendRequest.mockClear().mockResolvedValueOnce({ id: 'visit-1' })
+      expect((await submitReview(review)).headers.location).toBe(
+        reportUrl + '/confirmation'
+      )
+      expect(backendRequest).toHaveBeenCalledExactlyOnceWith(
+        '/workorders/BTBWOV-00002/work-lists/list-1/vaccination-reports',
+        {
+          method: 'POST',
+          body: expect.objectContaining({ animalIds: ['a01000000000003'] })
+        }
+      )
+    })
   })
 
   test.each([
@@ -322,7 +842,7 @@ describe('all cattle vaccinated', () => {
     }
   )
 
-  test('redirects to the first incomplete step and only reviews a Yes answer', async () => {
+  test('redirects to the first incomplete step, including cattle selection', async () => {
     const initialReview = await request({ url: checkAnswersUrl })
     expect(initialReview.headers.location).toBe(dateUrl)
 
@@ -335,8 +855,8 @@ describe('all cattle vaccinated', () => {
     await post(batchDetailsUrl, batch, batchValues)
     const question = await request({ url: pageUrl })
     await post(pageUrl, question, { 'all-cattle-vaccinated': 'no' })
-    const unsupportedReview = await request({ url: checkAnswersUrl })
-    expect(unsupportedReview.headers.location).toBe(pageUrl)
+    const incompleteReview = await request({ url: checkAnswersUrl })
+    expect(incompleteReview.headers.location).toBe(selectCattleUrl)
   })
 
   test.each([

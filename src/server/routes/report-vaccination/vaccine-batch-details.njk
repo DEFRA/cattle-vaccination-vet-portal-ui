@@ -34,7 +34,11 @@
           </legend>
 
           {% for batch in batches %}
+            {% if batch.optional %}
+              <p class="govuk-body">{{ t("pages.vaccineBatchDetails.optionalDiluent") }}</p>
+            {% endif %}
             {{ govukInput({
+              maxlength: 80,
               id: batch.numberId,
               name: batch.numberId,
               label: { text: batch.numberLabel },

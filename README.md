@@ -11,6 +11,7 @@ Core delivery platform Node.js Frontend Template.
 - [Server-side Caching](#server-side-caching)
 - [Redis](#redis)
 - [Translations](#translations)
+- [Vaccination reports](#vaccination-reports)
 - [Cookie consent](#cookie-consent)
 - [Local Development](#local-development)
   - [Setup](#setup)
@@ -67,6 +68,14 @@ Nunjucks templates can use `{{ t('key') }}` for translations. The language is de
 parameter, `i18next` cookie, or `Accept-Language` header, in that order. Selecting a language with `?lang=cy` stores it
 in the `i18next` cookie for future requests. Other or unsupported languages fall back to English. Add strings to
 `src/server/locales/en/common.json` and `src/server/locales/cy/common.json`.
+
+## Vaccination reports
+
+After entering the vaccination date and batch details, choose **Yes** if all eligible cattle were vaccinated, or **No** to select individual cattle. The selection form uses the printable work list’s row numbers and page ranges. Each numbered link opens one sheet at its own URL. Without JavaScript, use **Continue and save** after making changes. This saves that sheet’s ticks and opens the next sheet at its own URL, such as `/select-vaccinated-cattle/page-2`. Earlier sheets keep their selections. The final sheet continues to **Check your answers**. **Save and continue later** saves the selection and returns to the farm’s task list.
+
+With JavaScript enabled, vets can search across the whole work list by the last four digits of an ear tag. Choosing a result opens its sheet and selects the animal if eligible. Vets can also select a whole sheet. Changes are saved to the work list’s session draft as the vet goes. **Continue and save** opens **Check your answers** from any sheet. **Save and continue later** returns to the farm’s task list.
+
+**Check your answers** sends the reviewed cattle and batch details to the backend. The diluent fields are optional. The portal shows confirmation only after receiving a receipt ID. The current backend validates the report and returns HTTP 501 while submission is awaiting implementation. The portal keeps the checked answers in the session and shows the retry button and support details.
 
 ## Cookie consent
 

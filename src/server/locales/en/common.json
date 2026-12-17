@@ -99,7 +99,9 @@
         "missingMonth": "Diluent expiry date must include a month",
         "missingYear": "Diluent expiry date must include a year",
         "invalidExpiry": "Enter a valid diluent expiry date, for example 4 2033"
-      }
+      },
+      "optionalDiluent": "Leave the diluent details blank if you did not use a diluent.",
+      "numberTooLong": "The batch number must be 80 characters or fewer"
     },
     "allCattleVaccinated": {
       "question": "Were all cattle vaccinated on {{date}}?",
@@ -131,7 +133,11 @@
       "cattleRange": "Page {{page}} of {{total}} - cattle range {{range}}",
       "submitHeading": "Now submit your vaccination details",
       "declaration": "By submitting these vaccination details, you are confirming that, to the best of your knowledge, the details you are providing are correct.",
-      "submit": "Submit vaccination details"
+      "submit": "Submit vaccination details",
+      "notProvided": "Not provided",
+      "submitError": "We could not confirm that your vaccination report was submitted. Try again later. If the problem continues, contact us for help.",
+      "reviewChanged": "Your answers have changed. Check them again before submitting.",
+      "notVaccinated": "Not vaccinated"
     },
     "workList": {
       "title": "{{name}} - bTB vaccination list",
@@ -168,6 +174,34 @@
     },
     "cookies": {
       "title": "Cookies"
+    },
+    "vaccinationConfirmation": {
+      "title": "Vaccination report submitted",
+      "reportMore": "Report more vaccinations"
+    },
+    "selectCattle": {
+      "title": "Select all vaccinated cattle",
+      "search": "Search for animals",
+      "searchHint": "Enter the last 4 digits of the official ear tag",
+      "noMatches": "No matching ear tags",
+      "matches": "Matching ear tags",
+      "count": "Selected animals",
+      "ofTotal": "of {{total}}",
+      "saveBeforePaging": "Use Continue and save to save your changes before moving on.",
+      "autosaveHint": "Selected cattle are saved automatically as you progress.",
+      "saveError": "Your latest changes could not be saved automatically. Use a save button to save your selection.",
+      "pages": "Cattle list pages",
+      "page": "Page {{page}}",
+      "previous": "Previous",
+      "next": "Next",
+      "selectPage": "Select all cattle on page {{page}}",
+      "earTag": "Select ear tag number",
+      "comments": "Comments",
+      "dob": "Date of birth",
+      "male": "Male",
+      "female": "Female",
+      "unknown": "Unknown",
+      "empty": "There are no cattle on this work list."
     }
   },
   "govuk-analytics-consent": {

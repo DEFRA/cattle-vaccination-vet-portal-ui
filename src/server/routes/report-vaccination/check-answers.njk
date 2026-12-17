@@ -3,6 +3,8 @@
 {% from "govuk/components/button/macro.njk" import govukButton %}
 {% from "govuk/components/summary-list/macro.njk" import govukSummaryList %}
 
+{% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
+
 {% macro unavailableChange(answer) %}
   <a role="link" aria-disabled="true" class="govuk-link app-vaccination-review__change">{{ t("pages.checkVaccinationAnswers.change") }}<span class="govuk-visually-hidden"> {{ answer }}</span></a>
 {% endmacro %}
@@ -10,15 +12,21 @@
 {% block beforeContent %}
   {{ govukBackLink({
     text: t("pages.checkVaccinationAnswers.back"),
-    href: urls.allCattleVaccinatedUrl
+    href: urls.selectCattlePageUrl(sheets.length) if partialReport else urls.allCattleVaccinatedUrl
   }) }}
 {% endblock %}
 
 {% block content %}
   <div class="govuk-grid-row">
     <div class="govuk-grid-column-two-thirds">
+      {% if errorMessage %}
+        {{ govukErrorSummary({
+          titleText: t("pages.vaccinationDate.errorTitle"),
+          errorList: [{ text: errorMessage, href: "#submit-report" }]
+        }) }}
+      {% endif %}
       <span class="govuk-caption-l">{{ t("pages.vaccinationDate.caption", { name: farmName, interpolation: { escapeValue: false } }) }}</span>
-      <h1 class="govuk-heading-l">{{ pageTitle }}</h1>
+      <h1 class="govuk-heading-l">{{ title }}</h1>
 
       <h2 class="govuk-heading-m">{{ t("pages.checkVaccinationAnswers.vaccineDetails") }}</h2>
       {{ govukSummaryList({
@@ -54,12 +62,12 @@
           },
           {
             key: { text: t("pages.checkVaccinationAnswers.diluentNumber") },
-            value: { text: diluentBatchNumber },
+            value: { text: diluentBatchNumber or t("pages.checkVaccinationAnswers.notProvided") },
             classes: "govuk-summary-list__row--no-border"
           },
           {
             key: { text: t("pages.workList.diluentExpiryDate") },
-            value: { text: diluentExpiry }
+            value: { text: diluentExpiry or t("pages.checkVaccinationAnswers.notProvided") }
           }
         ]
       }) }}
@@ -69,7 +77,13 @@
         <div class="govuk-summary-list__row">
           <dt class="govuk-summary-list__key">{{ t("pages.checkVaccinationAnswers.vaccinatedCattle") }}</dt>
           <dd class="govuk-summary-list__value">{{ vaccinatedCount }}</dd>
-          <dd class="govuk-summary-list__actions">{{ unavailableChange(t("pages.checkVaccinationAnswers.changeVaccinatedCattle")) }}</dd>
+          <dd class="govuk-summary-list__actions">
+            {% if partialReport %}
+              <a class="govuk-link" href="{{ urls.selectCattleUrl }}">{{ t("pages.checkVaccinationAnswers.change") }}<span class="govuk-visually-hidden"> {{ t("pages.checkVaccinationAnswers.changeVaccinatedCattle") }}</span></a>
+            {% else %}
+              {{ unavailableChange(t("pages.checkVaccinationAnswers.changeVaccinatedCattle")) }}
+            {% endif %}
+          </dd>
         </div>
         <div class="govuk-summary-list__row">
           <dt class="govuk-summary-list__key">{{ t("pages.checkVaccinationAnswers.ineligibleCattle") }}</dt>
@@ -85,7 +99,7 @@
             {% set earTag = animal.earTagParts.prefix + animal.earTagParts.lastFour if animal.earTag else t("pages.checkVaccinationAnswers.missingEarTag") %}
             <div class="govuk-summary-list__row">
               <dt class="govuk-summary-list__key"><span class="app-vaccination-review__number">{{ animal.number }}</span> {{ earTag }}</dt>
-              <dd class="govuk-summary-list__value">{{ animal.vaccinationNote if animal.isIneligible else t("pages.checkVaccinationAnswers.vaccinated") }}</dd>
+              <dd class="govuk-summary-list__value">{{ animal.vaccinationNote if animal.isIneligible else t("pages.checkVaccinationAnswers.vaccinated" if animal.vaccinated else "pages.checkVaccinationAnswers.notVaccinated") }}</dd>
               <dd class="govuk-summary-list__actions">{{ unavailableChange(earTag) }}</dd>
             </div>
           {% endfor %}
@@ -94,17 +108,22 @@
 
       <h2 class="govuk-heading-m">{{ t("pages.checkVaccinationAnswers.submitHeading") }}</h2>
       <p class="govuk-body">{{ t("pages.checkVaccinationAnswers.declaration") }}</p>
-      <div class="govuk-button-group">
-        {{ govukButton({
-          text: t("pages.checkVaccinationAnswers.submit"),
-          disabled: true
-        }) }}
-        {{ govukButton({
-          text: t("navigation.saveForLater"),
-          href: urls.taskListUrl,
-          classes: "govuk-button--secondary"
-        }) }}
-      </div>
+      <form method="post" action="{{ urls.checkAnswersUrl }}">
+        <input type="hidden" name="crumb" value="{{ crumb }}">
+        <input type="hidden" name="reviewKey" value="{{ reviewKey }}">
+        <div class="govuk-button-group">
+          {{ govukButton({
+            text: t("pages.checkVaccinationAnswers.submit"),
+            id: "submit-report",
+            preventDoubleClick: true
+          }) }}
+          {{ govukButton({
+            text: t("navigation.saveForLater"),
+            href: urls.taskListUrl,
+            classes: "govuk-button--secondary"
+          }) }}
+        </div>
+      </form>
 
       {% include "partials/contact-us-for-help.njk" %}
     </div>
