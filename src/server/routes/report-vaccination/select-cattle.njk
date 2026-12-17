@@ -111,3 +111,10 @@
   </form>
   {% include "partials/contact-us-for-help.njk" %}
 {% endblock %}
+
+{% block bodyEnd %}
+  {{ super() }}
+  {% if sheet %}
+    <script type="module" src="{{ getAssetPath('src/client/javascripts/select-cattle-page.js') }}"></script>
+  {% endif %}
+{% endblock %}

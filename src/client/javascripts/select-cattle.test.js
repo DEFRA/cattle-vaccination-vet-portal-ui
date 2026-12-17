@@ -171,6 +171,24 @@ describe('enhanced cattle selection', () => {
     )
   })
 
+  test('saves a checkbox again if it was cleared during an outstanding save', async () => {
+    start()
+    const firstSave = Promise.withResolvers()
+    fetch.mockReturnValueOnce(firstSave.promise)
+    const checkbox = form.querySelector('#animal-2')
+    checkbox.click()
+    checkbox.click()
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(fetch.mock.lastCall[1].body).cattle).toEqual(['2'])
+
+    firstSave.resolve({ status: 204 })
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+    expect(JSON.parse(fetch.mock.lastCall[1].body)).toMatchObject({
+      cattle: [],
+      deselected: ['2']
+    })
+  })
+
   test('keeps unsaved ticks on failure and retries before navigating', async () => {
     start()
     fetch

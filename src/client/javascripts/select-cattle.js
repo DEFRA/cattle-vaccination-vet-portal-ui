@@ -94,44 +94,48 @@ function initEarTagSearch(form) {
   )
 }
 
-export function initCattleSelection(document, browser) {
-  const form = document.querySelector('[data-select-cattle]')
-  const selectPage = form?.querySelector('[data-select-page]')
-  if (!selectPage) return
-  const boxes = [...form.querySelectorAll('[name="cattle"]:not(:disabled)')]
-  const count = form.querySelector('[data-selected-count]')
-  const error = form.querySelector('[data-save-error]')
-  const offPageCount =
-    Number(count.textContent) - boxes.filter((box) => box.defaultChecked).length
+async function postSelectionChanges(form, browser, changes) {
+  const cattle = []
+  const deselected = []
+  for (const [key, checked] of changes) {
+    if (checked) {
+      cattle.push(key)
+    } else {
+      deselected.push(key)
+    }
+  }
+
+  try {
+    const response = await browser.fetch(form.getAttribute('action'), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        action: 'autosave',
+        crumb: form.elements.crumb.value,
+        cattle,
+        deselected
+      }),
+      keepalive: true
+    })
+    return response.status === 204
+  } catch {
+    return false
+  }
+}
+
+function createSelectionAutosave(form, browser) {
+  const errorMessage = form.querySelector('[data-save-error]')
   const changes = new Map()
-  let pending
+  let pendingSave
 
   async function flushChanges() {
     while (changes.size) {
       const batch = new Map(changes)
-      const cattle = []
-      const deselected = []
-      for (const [key, checked] of batch) {
-        if (checked) cattle.push(key)
-        else deselected.push(key)
-      }
-      try {
-        const response = await browser.fetch(form.getAttribute('action'), {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            action: 'autosave',
-            crumb: form.elements.crumb.value,
-            cattle,
-            deselected
-          }),
-          keepalive: true
-        })
-        error.hidden = response.status === 204
-      } catch {
-        error.hidden = false
-      }
-      if (!error.hidden) return false
+      const saved = await postSelectionChanges(form, browser, batch)
+      errorMessage.hidden = saved
+      if (!saved) return false
+
+      // A checkbox can change again while its previous value is being saved.
       for (const [key, checked] of batch) {
         if (changes.get(key) === checked) changes.delete(key)
       }
@@ -139,59 +143,91 @@ export function initCattleSelection(document, browser) {
     return true
   }
 
-  function save() {
-    pending ??= flushChanges().finally(() => {
-      pending = undefined
-    })
-    return pending
+  return {
+    get hasUnsavedChanges() {
+      return changes.size > 0
+    },
+    get pendingSave() {
+      return pendingSave
+    },
+    save(checkboxes = []) {
+      for (const checkbox of checkboxes) {
+        changes.set(checkbox.value, checkbox.checked)
+      }
+      pendingSave ??= flushChanges().finally(() => {
+        pendingSave = undefined
+      })
+      return pendingSave
+    }
   }
+}
+
+function initPageCheckboxes(form, selectPage, autosave) {
+  const checkboxes = [
+    ...form.querySelectorAll('[name="cattle"]:not(:disabled)')
+  ]
+  const count = form.querySelector('[data-selected-count]')
+  const selectedOnOtherPages =
+    Number(count.textContent) -
+    checkboxes.filter((checkbox) => checkbox.defaultChecked).length
 
   function updateTally() {
-    const checked = boxes.filter((box) => box.checked).length
-    count.textContent = offPageCount + checked
-    selectPage.checked = checked > 0 && checked === boxes.length
-    selectPage.indeterminate = checked > 0 && checked < boxes.length
+    const checked = checkboxes.filter((checkbox) => checkbox.checked).length
+    count.textContent = selectedOnOtherPages + checked
+    selectPage.checked = checked > 0 && checked === checkboxes.length
+    selectPage.indeterminate = checked > 0 && checked < checkboxes.length
   }
 
   form.addEventListener('change', ({ target }) => {
     if (target !== selectPage && target.name !== 'cattle') return
-    for (const box of target === selectPage ? boxes : [target]) {
-      if (target === selectPage) box.checked = selectPage.checked
-      changes.set(box.value, box.checked)
+    if (target === selectPage) {
+      for (const checkbox of checkboxes) {
+        checkbox.checked = selectPage.checked
+      }
     }
     updateTally()
-    save()
-  })
-  document.addEventListener('click', async (event) => {
-    const link = event.target.closest?.('a[href]')
-    if (
-      !link ||
-      !changes.size ||
-      event.defaultPrevented ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.shiftKey ||
-      event.altKey ||
-      link.target === '_blank'
-    ) {
-      return
-    }
-    event.preventDefault()
-    if (await save()) browser.location.assign(link.href)
-  })
-  form.addEventListener('submit', async (event) => {
-    if (!pending) return
-    event.preventDefault()
-    await pending
-    form.requestSubmit(event.submitter)
-  })
-  browser.addEventListener('pageshow', (event) => {
-    if (event.persisted && !changes.size) browser.location.reload()
+    autosave.save(target === selectPage ? checkboxes : [target])
   })
 
-  initEarTagSearch(form)
-  selectPage.disabled = !boxes.length
+  selectPage.disabled = !checkboxes.length
   updateTally()
+}
+
+function initSelectionNavigation(form, browser, autosave) {
+  form.ownerDocument.addEventListener('click', async (event) => {
+    if (!autosave.hasUnsavedChanges || event.defaultPrevented) return
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+    const link = event.target.closest?.('a[href]')
+    if (!link || link.target === '_blank') return
+
+    event.preventDefault()
+    if (await autosave.save()) browser.location.assign(link.href)
+  })
+
+  form.addEventListener('submit', async (event) => {
+    if (!autosave.pendingSave) return
+    event.preventDefault()
+    await autosave.pendingSave
+    form.requestSubmit(event.submitter)
+  })
+
+  browser.addEventListener('pageshow', (event) => {
+    if (event.persisted && !autosave.hasUnsavedChanges) {
+      browser.location.reload()
+    }
+  })
+}
+
+export function initCattleSelection(document, browser) {
+  const form = document.querySelector('[data-select-cattle]')
+  const selectPage = form?.querySelector('[data-select-page]')
+  if (!selectPage) return
+
+  const autosave = createSelectionAutosave(form, browser)
+  initPageCheckboxes(form, selectPage, autosave)
+  initSelectionNavigation(form, browser, autosave)
+  initEarTagSearch(form)
+
   form.querySelector('[data-continue]').value = 'review'
   for (const control of form.querySelectorAll('[data-enhanced]')) {
     control.hidden = false

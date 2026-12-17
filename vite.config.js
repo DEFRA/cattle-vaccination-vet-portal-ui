@@ -10,6 +10,7 @@ export default defineConfig({
       input: {
         htmlAssets: 'src/client/assets.html',
         application: 'src/client/javascripts/application.js',
+        selectCattle: 'src/client/javascripts/select-cattle-page.js',
         applicationCss: 'src/client/stylesheets/application.scss'
       }
     },

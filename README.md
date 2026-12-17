@@ -75,9 +75,7 @@ After entering the vaccination date and batch details, choose **Yes** if all eli
 
 With JavaScript enabled, vets can search across the whole work list by the last four digits of an ear tag. Choosing a result opens its sheet and selects the animal if eligible. Vets can also select a whole sheet. Changes are saved to the work list’s session draft as the vet goes. **Continue and save** opens **Check your answers** from any sheet. **Save and continue later** returns to the farm’s task list.
 
-The vet can submit the reviewed cattle from **Check your answers**. The diluent fields can be left blank. The portal shows confirmation when the backend returns a Salesforce visit ID. If submission fails, the checked answers and retry button remain available alongside the support details.
-
-This journey requires a backend with the vaccination reports endpoint and its Salesforce package deployed.
+**Check your answers** sends the reviewed cattle and batch details to the backend. The diluent fields are optional. The portal shows confirmation only after receiving a receipt ID. The current backend validates the report and returns HTTP 501 while submission is awaiting implementation. The portal keeps the checked answers in the session and shows the retry button and support details.
 
 ## Cookie consent
 

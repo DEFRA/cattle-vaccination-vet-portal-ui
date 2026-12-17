@@ -368,6 +368,26 @@ describe('all cattle vaccinated', () => {
       return request({ url: selectCattleUrl + query })
     }
 
+    test('loads the selection script only on populated selection sheets', async () => {
+      const selector = 'script[type="module"][src$="/select-cattle-page.js"]'
+      const cattle = Array.from({ length: 31 }, (_, index) => ({
+        id: 'id-' + index,
+        earTag: 'UK51827340' + String(index).padStart(4, '0')
+      }))
+      backendRequest.mockResolvedValue({ cattle })
+      const first = await openSelection()
+      const second = await request({ url: selectCattleUrl + '/page-2' })
+      const question = await request({ url: pageUrl })
+
+      expect(load(first.result)(selector)).toHaveLength(1)
+      expect(load(second.result)(selector)).toHaveLength(1)
+      expect(load(question.result)(selector)).toHaveLength(0)
+
+      backendRequest.mockResolvedValue({ cattle: [] })
+      const empty = await request({ url: selectCattleUrl })
+      expect(load(empty.result)(selector)).toHaveLength(0)
+    })
+
     test('saves one printed sheet at a time and reviews the selections from all sheets', async () => {
       const cattle = Array.from({ length: 66 }, (_, index) => ({
         id: 'id-' + index,
